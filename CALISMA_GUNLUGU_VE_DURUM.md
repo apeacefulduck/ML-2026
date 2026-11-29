@@ -8,6 +8,8 @@
 
 ## 1. Güncel Dosya Yapısı (`c:\Users\Tahaa\OneDrive\Belgeler\machine learning`)
 
+- `README.md` — GitHub depo vitrini (blok şema, donanım özeti, pilot sonuçlar ve hızlı başlangıç).
+- `docs/system_block_diagram.svg` — Sistem ve güç dağılımı blok şeması.
 - `AGENT_OTONOM_RC_ARAC_PROJE_BAGLAMI.md` — Projenin ana referans dokümanı.
 - `CALISMA_GUNLUGU_VE_DURUM.md` — Bu dosya (oturum bazlı ilerleme ve devir günlüğü).
 - `AKADEMIK_SUNUM_VE_DENEY_RAPORU.md` — Sunum ve rapor için veri seti, split, eğitim eğrileri ve test metrikleri kaydı.
