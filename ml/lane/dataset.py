@@ -32,8 +32,36 @@ class LaneTargetDataset(Dataset):
         with csv_path.open("r", newline="", encoding="utf-8") as f:
             self.rows: List[Dict[str, str]] = list(csv.DictReader(f))
 
+        self._samples: List[Tuple[np.ndarray, float, float, Dict[str, object]]] = []
+        for row in self.rows:
+            bgr = cv2.imread(row["image_path"])
+            if bgr is None:
+                raise FileNotFoundError(f"Goruntu okunamadi: {row['image_path']}")
+
+            orig_h, orig_w = bgr.shape[:2]
+            crop_top_px = int(round(orig_h * self.crop_top_frac))
+            if crop_top_px > 0:
+                bgr = bgr[crop_top_px:, :]
+
+            x_px = float(row["x"])
+            y_px = float(row["y"])
+            x_norm = float(np.clip(x_px / float(orig_w), 0.0, 1.0))
+            y_norm = float(np.clip((y_px - crop_top_px) / float(orig_h - crop_top_px), 0.0, 1.0))
+
+            rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            resized = cv2.resize(rgb, (self.img_width, self.img_height), interpolation=cv2.INTER_AREA)
+            meta: Dict[str, object] = {
+                "image_path": row["image_path"],
+                "session_id": row["session_id"],
+                "orig_x": x_px,
+                "orig_y": y_px,
+                "orig_w": orig_w,
+                "orig_h": orig_h,
+            }
+            self._samples.append((resized, x_norm, y_norm, meta))
+
     def __len__(self) -> int:
-        return len(self.rows)
+        return len(self._samples)
 
     def _apply_augmentations(self, img: np.ndarray, x_norm: float) -> Tuple[np.ndarray, float]:
         """Apply train-only photometric and horizontal-flip augmentations."""
@@ -52,37 +80,10 @@ class LaneTargetDataset(Dataset):
         return img, x_norm
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, Dict[str, object]]:
-        row = self.rows[idx]
-        bgr = cv2.imread(row["image_path"])
-        if bgr is None:
-            raise FileNotFoundError(f"Goruntu okunamadi: {row['image_path']}")
-
-        orig_h, orig_w = bgr.shape[:2]
-        crop_top_px = int(round(orig_h * self.crop_top_frac))
-        if crop_top_px > 0:
-            bgr = bgr[crop_top_px:, :]
-
-        x_px = float(row["x"])
-        y_px = float(row["y"])
-        x_norm = x_px / float(orig_w)
-        y_norm = (y_px - crop_top_px) / float(orig_h - crop_top_px)
-        x_norm = float(np.clip(x_norm, 0.0, 1.0))
-        y_norm = float(np.clip(y_norm, 0.0, 1.0))
-
+        img, x_norm, y_norm, meta = self._samples[idx]
         if self.augment:
-            bgr, x_norm = self._apply_augmentations(bgr, x_norm)
+            img, x_norm = self._apply_augmentations(img.copy(), x_norm)
 
-        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-        resized = cv2.resize(rgb, (self.img_width, self.img_height), interpolation=cv2.INTER_AREA)
-        tensor = torch.from_numpy(resized).permute(2, 0, 1).float() / 255.0
+        tensor = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
         target = torch.tensor([x_norm, y_norm], dtype=torch.float32)
-
-        meta = {
-            "image_path": row["image_path"],
-            "session_id": row["session_id"],
-            "orig_x": x_px,
-            "orig_y": y_px,
-            "orig_w": orig_w,
-            "orig_h": orig_h,
-        }
         return tensor, target, meta

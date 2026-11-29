@@ -64,6 +64,7 @@
   - **Oturum bazlı bölme (`ml/lane/split.py`) çalıştırıldı:** `Train: 226 (8 oturum)`, `Val: 56 (3 oturum)`, `Test: 58 (2 oturum)` (`data/lane/splits/`).
   - **Sıfırdan PyTorch Şerit CNN kodları yazıldı:** `ml/lane/dataset.py`, `ml/lane/model.py` (`LaneCNN`), `ml/lane/train.py`.
   - **Pilot Baseline (`Deney 1`) eğitildi ve test edildi:** `175,406` parametre, en iyi epoch `15` (`val_loss=0.026046`). Test (`58` kare): `x_mae=65.75px`, `y_mae=38.16px`, `euclid_mean=80.00px`, `euclid_median=58.69px`, `euclid_p90=156.49px`, `rmse=99.57px`. Sonuçlar `AKADEMIK_SUNUM_VE_DENEY_RAPORU.md` içine işlendi.
+  - **`dataset.py` RAM önbellekleme eklendi** ve **Deney 2 (`224×128`, `80 epoch`)** çalıştırıldı: en iyi epoch `19` (`val_loss=0.025358`). Test (`58` kare): `x_mae=39.28px` (%40.3 iyileşme), `y_mae=24.75px`, `euclid_mean=51.24px`, `euclid_median=37.20px`, `euclid_p90=113.69px`, `rmse=69.76px`.
 - **Şu anki adım (Sırada):**
-  1. Pilot sonuçlara göre iyileştirme kararı (daha fazla keskin viraj verisi toplama veya GPU/CUDA ortamında ek deney/ablation yapma).
-  2. İkinci paralel kol: Tabela CNN'i (STOP + Yaya geçidi) için veri toplama / ESP32 donanım testleri (`P1`).
+  1. Kullanıcının yeni/ekstra veri kayıtlarını toplaması (özellikle sert virajlar ve farklı ışık/montaj koşulları).
+  2. İkinci paralel kol: Tabela CNN'i (STOP + Yaya geçidi) veya ESP32 donanım/manuel sürüş testleri (`P1`).

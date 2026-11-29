@@ -41,21 +41,21 @@ Bu proje, tamamen ekip tarafından toplanan veri setleriyle **sıfırdan eğitil
   - **Train:** 8 oturum (`226` kare — %66.5)
   - **Validation:** 3 oturum (`56` kare — %16.5)
   - **Test:** 2 oturum (`58` kare — %17.1)
-- **Model:** Sıfırdan `LaneCNN` (`175,406` parametre), giriş `160×90` (üstten `%15` kırpma), `SmoothL1Loss(beta=0.05)`.
+- **Model:** Sıfırdan `LaneCNN` (`175,406` parametre), üstten `%15` kırpma, `SmoothL1Loss(beta=0.05)`.
 
-| Metrik (Test Seti — 58 Görülmemiş Kare, `1280×720`) | Değer |
-|---|---|
-| `x` MAE | **65.75 px** (%5.1 genişlik) |
-| `y` MAE | **38.16 px** (%5.3 yükseklik) |
-| 2D Öklid Hatası (Ortalama) | **80.00 px** |
-| 2D Öklid Hatası (Medyan) | **58.69 px** |
-| 2D Öklid Hatası (P90 / RMSE) | **156.49 px / 99.57 px** |
+| Metrik (Test Seti — 58 Görülmemiş Kare, `1280×720`) | Deney 1 (`160×90`) | Deney 2 (`224×128`) |
+|---|---:|---:|
+| `x` MAE | 65.75 px | **39.28 px** (%3.1 genişlik) |
+| `y` MAE | 38.16 px | **24.75 px** (%3.4 yükseklik) |
+| 2D Öklid Hatası (Ortalama) | 80.00 px | **51.24 px** |
+| 2D Öklid Hatası (Medyan) | 58.69 px | **37.20 px** |
+| 2D Öklid Hatası (P90 / RMSE) | 156.49 / 99.57 px | **113.69 / 69.76 px** |
 
-### Eğitim Eğrisi ve Örnek Test Tahmini
+### Eğitim Eğrisi ve Örnek Test Tahmini (`Deney 2 — 224×128`)
 
 | Train vs Validation Loss | Örnek Test Tahmini (Yeşil: Gerçek, Kırmızı: Tahmin) |
 |---|---|
-| ![Loss Curve](experiments/lane_baseline/loss_curve.png) | ![Test Overlay](experiments/lane_baseline/test_overlays/test_00_frame_000001.jpg) |
+| ![Loss Curve](experiments/lane_exp2_224x128/loss_curve.png) | ![Test Overlay](experiments/lane_exp2_224x128/test_overlays/test_00_frame_000001.jpg) |
 
 ---
 
