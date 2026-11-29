@@ -291,7 +291,7 @@ cap.set(cv2.CAP_PROP_FPS, 30)
 
 `/home/apeacefulduck/kamera_canli.py` dosyasında bir denemede Python kodunun içine shell heredoc satırı (`cat > ~/kamera_canli.py <<'PY'`) konulduğu için `SyntaxError` alınmıştır. Agent terminalde çalıştırılacak shell komutuyla `.py` dosyası içeriğini açık biçimde ayırmalıdır.
 
-[AÇIK] 27 Kasım'da görüntü toplama programı için konuşulan kesin script adı, çıktı klasörü, frame kayıt sıklığı, dosya isimleri ve kaç görüntünün gerçekten kaydedildiği erişilebilir sohbet kesitinde yok. `kamera_canli.py` dosyasının veri seti kayıt script'i olduğunu varsayma. Jetson üzerinde `pwd`, `ls`, dosya ağacı ve script içeriğini inceleyerek gerçek komutu belirle. Görüntülerin Windows'a aktarılması konuşuldu; tamamlandığı doğrulanmadı.
+[AÇIK] 27 Kasım'da konuşulan görüntü toplama programının güncel yolu **29 Kasım'da doğrulandı:** `/home/apeacefulduck/otonom-arac/data_collection/collect_data.py` (`data/images/<session>/`, `data/raw_videos/`, `data/metadata/` çıktı klasörleriyle, varsayılan `--sample-fps 3`). Görüntülerin Windows'a aktarılması pilot set için tamamlandı (`data/lane/raw/`, 13 oturum, 458 kare).
 
 [ÖNERİ] SSH çalışıyorsa Windows PowerShell'den `scp -r <kullanici>@<jetson-ip>:<gercek-veri-klasoru> <yerel-hedef>` kullanılabilir. Bu örnek şablondur; gerçek IP ve klasör bilinmiyor. Ham kayıtları silmeden dosya sayısı/örnekleri doğrula.
 

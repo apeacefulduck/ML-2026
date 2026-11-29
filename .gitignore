@@ -6,8 +6,10 @@ __pycache__/
 
 # Raw datasets & archives (stored separately on Drive / local disk)
 data/*/raw/
+data/*/raw_videos/
 data/*/zips/
 *.zip
+*.avi
 
 # Model checkpoints & temporary files
 checkpoints/

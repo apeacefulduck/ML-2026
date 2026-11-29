@@ -1,40 +1,53 @@
 {
   "seed": 42,
-  "total_ok": 340,
+  "total_ok": 673,
   "splits": {
     "train": {
       "sessions": [
+        "dusuk_isik_ortadan",
+        "dusuk_isik_sagdan",
+        "dusukk_isik_soldan",
+        "karsiortadan",
+        "karsisagdan",
+        "karsivirajsag",
+        "karsivirajsol",
+        "ortaviraj2",
         "sagdan",
-        "session_20261129_011134_411806",
+        "session_20261129_011226_227004",
         "session_20261129_011254_067547",
         "session_20261129_011347_545424",
-        "session_20261129_011410_505457",
-        "session_20261129_011706_389454",
+        "session_20261129_011441_551083",
+        "session_20261129_011639_395913",
+        "session_20261129_011732_194202",
         "session_20261129_012040_718698",
-        "session_20261129_012115_743653"
+        "session_20261129_012115_743653",
+        "session_20261129_012132_165139",
+        "virajsag"
       ],
-      "session_count": 8,
-      "samples": 226,
-      "ratio": 0.6647
+      "session_count": 19,
+      "samples": 466,
+      "ratio": 0.6924
     },
     "val": {
       "sessions": [
-        "session_20261129_011441_551083",
-        "session_20261129_011732_194202",
-        "session_20261129_012132_165139"
+        "karsivirajorta2",
+        "session_20261129_011134_411806",
+        "session_20261129_011706_389454"
       ],
       "session_count": 3,
-      "samples": 56,
-      "ratio": 0.1647
+      "samples": 101,
+      "ratio": 0.1501
     },
     "test": {
       "sessions": [
-        "session_20261129_011226_227004",
-        "session_20261129_011639_395913"
+        "karsisoldan",
+        "ortaviraj",
+        "session_20261129_011410_505457",
+        "virajsol"
       ],
-      "session_count": 2,
-      "samples": 58,
-      "ratio": 0.1706
+      "session_count": 4,
+      "samples": 106,
+      "ratio": 0.1575
     }
   }
 }

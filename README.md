@@ -34,28 +34,28 @@ Bu proje, tamamen ekip tarafından toplanan veri setleriyle **sıfırdan eğitil
 
 ---
 
-## Şerit Takibi Pilot Sonuçları (`LaneCNN` Baseline)
+## Şerit Takibi Sonuçları (`LaneCNN` — Pilot + Genişletilmiş Set)
 
-- **Veri Seti:** 13 çekim oturumundan `458` ham kare → `340` kullanılabilir (`ok`), `118` elenen (`skip`).
+- **Veri Seti:** 27 çekim oturumundan `969` ham kare → `673` kullanılabilir (`ok`), `296` elenen (`skip`) (düşük ışık, karşı yön ve viraj oturumları dahil).
 - **Oturum Bazlı Bölme (`Grouped Split`):** Veri sızıntısını önlemek için kareler yerine oturumlar ayrıldı:
-  - **Train:** 8 oturum (`226` kare — %66.5)
-  - **Validation:** 3 oturum (`56` kare — %16.5)
-  - **Test:** 2 oturum (`58` kare — %17.1)
+  - **Train:** 19 oturum (`466` kare — %69.2)
+  - **Validation:** 3 oturum (`101` kare — %15.0)
+  - **Test:** 4 oturum (`106` kare — %15.8)
 - **Model:** Sıfırdan `LaneCNN` (`175,406` parametre), üstten `%15` kırpma, `SmoothL1Loss(beta=0.05)`.
 
-| Metrik (Test Seti — 58 Görülmemiş Kare, `1280×720`) | Deney 1 (`160×90`) | Deney 2 (`224×128`) |
-|---|---:|---:|
-| `x` MAE | 65.75 px | **39.28 px** (%3.1 genişlik) |
-| `y` MAE | 38.16 px | **24.75 px** (%3.4 yükseklik) |
-| 2D Öklid Hatası (Ortalama) | 80.00 px | **51.24 px** |
-| 2D Öklid Hatası (Medyan) | 58.69 px | **37.20 px** |
-| 2D Öklid Hatası (P90 / RMSE) | 156.49 / 99.57 px | **113.69 / 69.76 px** |
+| Metrik (`1280×720`) | Deney 1 (Pilot `160×90`) | Deney 2 (Pilot `224×128`) | Deney 3 İlk (`674 ok`) | Deney 3 Revize (`673 ok`) |
+|---|---:|---:|---:|---:|
+| `x` MAE | 65.75 px | **39.28 px** | 138.13 px | **79.60 px** |
+| `y` MAE | 38.16 px | 24.75 px | 28.65 px | **19.75 px** |
+| 2D Öklid (Ortalama) | 80.00 px | **51.24 px** | 145.27 px | **86.43 px** |
+| 2D Öklid (Medyan) | 58.69 px | **37.20 px** | 75.52 px | **48.44 px** |
+| 2D Öklid (P90 / RMSE) | 156.49 / 99.57 px | **113.69 / 69.76 px** | 383.90 / 206.10 px | **205.31 / 127.26 px** |
 
-### Eğitim Eğrisi ve Örnek Test Tahmini (`Deney 2 — 224×128`)
+### Eğitim Eğrisi ve Örnek Test Tahmini (`Deney 3 Revize — 224×128`)
 
 | Train vs Validation Loss | Örnek Test Tahmini (Yeşil: Gerçek, Kırmızı: Tahmin) |
 |---|---|
-| ![Loss Curve](experiments/lane_exp2_224x128/loss_curve.png) | ![Test Overlay](experiments/lane_exp2_224x128/test_overlays/test_00_frame_000001.jpg) |
+| ![Loss Curve](experiments/lane_exp3_revised_224x128/loss_curve.png) | ![Test Overlay](experiments/lane_exp3_revised_224x128/test_overlays/test_00_frame_000001.jpg) |
 
 ---
 

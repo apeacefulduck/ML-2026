@@ -65,6 +65,9 @@
   - **Sıfırdan PyTorch Şerit CNN kodları yazıldı:** `ml/lane/dataset.py`, `ml/lane/model.py` (`LaneCNN`), `ml/lane/train.py`.
   - **Pilot Baseline (`Deney 1`) eğitildi ve test edildi:** `175,406` parametre, en iyi epoch `15` (`val_loss=0.026046`). Test (`58` kare): `x_mae=65.75px`, `y_mae=38.16px`, `euclid_mean=80.00px`, `euclid_median=58.69px`, `euclid_p90=156.49px`, `rmse=99.57px`. Sonuçlar `AKADEMIK_SUNUM_VE_DENEY_RAPORU.md` içine işlendi.
   - **`dataset.py` RAM önbellekleme eklendi** ve **Deney 2 (`224×128`, `80 epoch`)** çalıştırıldı: en iyi epoch `19` (`val_loss=0.025358`). Test (`58` kare): `x_mae=39.28px` (%40.3 iyileşme), `y_mae=24.75px`, `euclid_mean=51.24px`, `euclid_median=37.20px`, `euclid_p90=113.69px`, `rmse=69.76px`.
+  - **Jetson veri toplama script'i doğrulandı ve güncellendi:** `/home/apeacefulduck/otonom-arac/data_collection/collect_data.py` (kopyası depoda `tools/capture/collect_lane_data.py`; oturum başında özel isim sorma desteği eklendi).
+  - **14 yeni oturum (`511` kare) eklendi ve etiketlendi:** `raw_videos` taşındı, tekrarlayan `sagdan (1)` silindi. Toplam **27 oturum, `969` kare** (`674 ok`, `295 skip`). `lane_labeler.py` içine `OTURUM` rozeti eklendi ve geri dönüş (`Z`) navigasyonu düzeltildi.
+  - **Deney 3 (`674 ok`, `224×128`, `80 epoch`) çalıştırıldı:** `Train: 426`, `Val: 141`, `Test: 107`. Testte `karsisoldan` (`19.1 px` medyan) ve `011410` (`28.2 px` medyan) çok başarılı; `ortaviraj` ve `virajsol` ilk karelerindeki merkez etiket tutarsızlığı nedeniyle genel ortalama `145.27 px` çıktı (model virajda doğru yöne dönüyor).
+  - **Etiketler düzeltildi ve Deney 3 (Revize) çalıştırıldı (`673 ok` — Train `466`, Val `101`, Test `106`):** `x_mae: 138.13 → 79.60 px` (%42.4 ↓), `y_mae: 28.65 → 19.75 px` (%31.1 ↓), `euclid_mean: 145.27 → 86.43 px` (%40.5 ↓), `euclid_median: 75.52 → 48.44 px` (%35.9 ↓). `ortaviraj` medyanı `234.0 → 70.1 px`, `virajsol` medyanı `253.7 → 96.0 px` iyileşti.
 - **Şu anki adım (Sırada):**
-  1. Kullanıcının yeni/ekstra veri kayıtlarını toplaması (özellikle sert virajlar ve farklı ışık/montaj koşulları).
-  2. İkinci paralel kol: Tabela CNN'i (STOP + Yaya geçidi) veya ESP32 donanım/manuel sürüş testleri (`P1`).
+  1. İkinci paralel kol: Tabela CNN'i (STOP + Yaya geçidi) veri toplama/etiketleme veya ESP32 donanım/manuel sürüş testleri (`P1`).

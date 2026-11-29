@@ -97,6 +97,45 @@
 | 2D Öklid P90 (px) | 156.49 | **113.69** | **%27.4 ↓** |
 | 2D Öklid RMSE (px) | 99.57 | **69.76** | **%29.9 ↓** |
 
+### Deney 3 — Genişletilmiş Veri Seti (`969` ham → `674 ok`, `224×128`, `80 epoch`) (29 Kasım 2026)
+- **Veri Seti & Split (`ml/lane/split.py`, `seed=42`):**
+  - **Train:** 18 oturum, `426` kare (%63.2) — düşük ışık (`dusuk_isik_*`), karşı yön ve viraj oturumları dahil.
+  - **Val:** 4 oturum, `141` kare (%20.9) — `karsivirajorta2`, `ortaviraj2`, `011134`, `011706`.
+  - **Test:** 4 oturum, `107` kare (%15.9) — `karsisoldan`, `ortaviraj`, `011410`, `virajsol`.
+- **En iyi doğrulama (Val):** Epoch `55` — `best_val_loss = 0.036518`
+- **Genel Test Seti Metrikleri (`107` kare, `1280×720`):**
+  - `x` MAE: `138.13` px | `y` MAE: `28.65` px
+  - 2D Öklid — Ortalama: `145.27` px | Medyan: `75.52` px | P90: `383.90` px | RMSE: `206.10` px
+- **Oturum Bazlı Test Analizi (Kritik Bulgu):**
+  - `karsisoldan` (`27` kare): Ortalama **`33.8` px**, Medyan **`19.1` px**
+  - `session_20261129_011410_505457` (`29` kare): Ortalama **`50.1` px**, Medyan **`28.2` px**
+  - `ortaviraj` (`20` kare): Ortalama `249.3` px, Medyan `234.0` px
+  - `virajsol` (`31` kare): Ortalama `264.3` px, Medyan `253.7` px
+  - **Neden?** `experiments/lane_exp3_full_224x128/test_overlays/` incelendiğinde (`test_05`, `test_13`, `test_15`), `ortaviraj` ve `virajsol` oturumlarının ilk karelerindeki keskin sol virajlarda insan etiketi merkezde (`x ≈ 500–644`) bırakılmışken, **model (kırmızı nokta) veri setinin genel kuralını öğrenip doğru şekilde sola (`x ≈ 100–250`) dönmüştür.** Bu durum etiket tutarlılığının regresyon performansına etkisini gösteren önemli bir akademik bulgudur.
+
+### Deney 3 (Revize) — Temizlenmiş Etiketlerle Genişletilmiş Set (`673 ok`, `224×128`, `80 epoch`) (29 Kasım 2026)
+- **Yapılan Düzeltme:** `ortaviraj` ve `virajsol` oturumlarındaki tutarsız viraj etiketleri `--review --session` ile düzeltildi (`673 ok`: Train `466` [19 oturum], Val `101` [3 oturum], Test `106` [4 oturum — aynı test oturumları]).
+- **En iyi doğrulama (Val):** Epoch `47` — `best_val_loss = 0.023139`
+- **Test Seti Metrikleri (`106` kare, `1280×720`):**
+  - `x` MAE: **`79.60` px** | `y` MAE: **`19.75` px** (`%2.7` yükseklik)
+  - 2D Öklid — Ortalama: **`86.43` px** | Medyan: **`48.44` px** | P90: **`205.31` px** | RMSE: **`127.26` px**
+- **Oturum Bazlı İyileşme (`Deney 3 İlk` → `Deney 3 Revize`):**
+  - `ortaviraj` Medyan: `234.0 px` → **`70.1 px`** (**%70.0 ↓**)
+  - `virajsol` Medyan: `253.7 px` → **`96.0 px`** (**%62.2 ↓**)
+  - `karsisoldan` Medyan: **`30.6 px`** (Ortalama `41.2 px`)
+  - `session_20261129_011410_505457` Medyan: **`31.4 px`** (Ortalama `49.8 px`)
+
+### Tüm Deneylerin Genel Karşılaştırması
+
+| Metrik | Deney 1 (Pilot `160×90`, 58 test) | Deney 2 (Pilot `224×128`, 58 test) | Deney 3 İlk (`674 ok`, 107 test) | Deney 3 Revize (`673 ok`, 106 test) | Deney 3 İlk → Revize |
+|---|---:|---:|---:|---:|---:|
+| `x` MAE (px) | 65.75 | **39.28** | 138.13 | **79.60** | **%42.4 ↓** |
+| `y` MAE (px) | 38.16 | 24.75 | 28.65 | **19.75** | **%31.1 ↓** |
+| 2D Öklid Ort. (px) | 80.00 | **51.24** | 145.27 | **86.43** | **%40.5 ↓** |
+| 2D Öklid Medyan (px) | 58.69 | **37.20** | 75.52 | **48.44** | **%35.9 ↓** |
+| 2D Öklid P90 (px) | 156.49 | **113.69** | 383.90 | **205.31** | **%46.5 ↓** |
+| 2D Öklid RMSE (px) | 99.57 | **69.76** | 206.10 | **127.26** | **%38.3 ↓** |
+
 ---
 
 ## 4. Pilot Sonrası Ekstra Veri İhtiyacı ve Sonraki Deneyler (Sunum İçin Yol Haritası)

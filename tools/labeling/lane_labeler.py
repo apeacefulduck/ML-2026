@@ -158,9 +158,15 @@ def draw_overlay(
 
     cv2.rectangle(canvas, (0, 0), (w, 64), (20, 20, 20), -1)
     header = f"[{index + 1}/{total}] Tamamlanan: {labeled_count}/{total} | {item.session_id} / {item.abs_path.name}"
-    controls = "Sol Tik: Kaydet+Ileri | S: Skip | Z/Geri: Onceki | D: Sonraki | G: Rehber | Q/ESC: Cikis"
+    controls = "Sol Tik: Kaydet+Ileri | S: Skip | Z: Onceki | D: Sonraki | N: Etiketsize Git | G: Rehber | Q/ESC: Cikis"
     cv2.putText(canvas, header, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 255, 255), 2)
     cv2.putText(canvas, controls, (12, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (180, 220, 255), 1)
+
+    badge_text = f"OTURUM: {item.session_id}"
+    (tw, th), _ = cv2.getTextSize(badge_text, cv2.FONT_HERSHEY_SIMPLEX, 0.85, 2)
+    cv2.rectangle(canvas, (12, 74), (12 + tw + 24, 74 + th + 20), (15, 15, 15), -1)
+    cv2.rectangle(canvas, (12, 74), (12 + tw + 24, 74 + th + 20), (0, 215, 255), 2)
+    cv2.putText(canvas, badge_text, (24, 74 + th + 10), cv2.FONT_HERSHEY_SIMPLEX, 0.85, (0, 235, 255), 2)
     return canvas
 
 
@@ -169,15 +175,24 @@ def next_unlabeled_index(samples: List[SampleItem], records: Dict[str, Annotatio
     return next((i for i in range(start, len(samples)) if samples[i].rel_path not in records), len(samples))
 
 
-def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool) -> None:
+def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool, session_filters: Optional[List[str]]) -> None:
     """Run the interactive OpenCV labeling loop."""
     project_root = Path.cwd().resolve()
     raw_dir = raw_dir.resolve()
     csv_path = csv_path.resolve()
-    samples = discover_images(raw_dir, project_root)
-    if not samples:
+    all_samples = discover_images(raw_dir, project_root)
+    if not all_samples:
         print(f"Goruntu bulunamadi: {raw_dir}")
         return
+
+    if session_filters:
+        allowed = set(session_filters)
+        samples = [s for s in all_samples if s.session_id in allowed]
+        if not samples:
+            print(f"Belirtilen oturum(lar) bulunamadi: {session_filters}")
+            return
+    else:
+        samples = all_samples
 
     records = load_annotations(csv_path)
 
@@ -234,6 +249,7 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool) -> None:
 
             if state["clicked"] is not None:
                 cx, cy = state["clicked"]  # type: ignore[misc]
+                was_existing = item.rel_path in records
                 records[item.rel_path] = Annotation(
                     image_path=item.rel_path,
                     session_id=item.session_id,
@@ -243,8 +259,8 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool) -> None:
                     height=h,
                     status="ok",
                 )
-                save_annotations(csv_path, records, samples)
-                idx = idx + 1 if review_all else next_unlabeled_index(samples, records, idx + 1)
+                save_annotations(csv_path, records, all_samples)
+                idx = idx + 1 if (review_all or was_existing) else next_unlabeled_index(samples, records, idx + 1)
                 break
 
             if key in (ord("q"), ord("Q"), 27):  # Q or ESC
@@ -252,6 +268,7 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool) -> None:
                 print(f"Kaydedildi ve cikildi. Toplam kayit: {len(records)}/{len(samples)} -> {csv_path}")
                 return
             if key in (ord("s"), ord("S")):
+                was_existing = item.rel_path in records
                 records[item.rel_path] = Annotation(
                     image_path=item.rel_path,
                     session_id=item.session_id,
@@ -261,14 +278,17 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool) -> None:
                     height=h,
                     status="skip",
                 )
-                save_annotations(csv_path, records, samples)
-                idx = idx + 1 if review_all else next_unlabeled_index(samples, records, idx + 1)
+                save_annotations(csv_path, records, all_samples)
+                idx = idx + 1 if (review_all or was_existing) else next_unlabeled_index(samples, records, idx + 1)
                 break
             if key in (ord("z"), ord("Z"), 8):  # Z or Backspace
                 idx = max(0, idx - 1)
                 break
             if key in (ord("d"), ord("D")):
                 idx = min(len(samples) - 1, idx + 1)
+                break
+            if key in (ord("n"), ord("N")):
+                idx = min(len(samples) - 1, next_unlabeled_index(samples, records, 0))
                 break
             if key in (ord("g"), ord("G")):
                 state["show_grid"] = not bool(state["show_grid"])
@@ -287,8 +307,9 @@ def main() -> None:
         help="Cikti CSV dosyasi.",
     )
     parser.add_argument("--review", action="store_true", help="Tum goruntuleri bastan gozden gecir.")
+    parser.add_argument("--session", nargs="+", default=None, help="Yalniz belirtilen oturum(lar)i ac.")
     args = parser.parse_args()
-    run_labeler(args.raw_dir, args.output_csv, args.review)
+    run_labeler(args.raw_dir, args.output_csv, args.review, args.session)
 
 
 if __name__ == "__main__":
