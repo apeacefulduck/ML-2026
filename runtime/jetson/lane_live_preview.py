@@ -8,10 +8,12 @@ and FPS/latency.
 from __future__ import annotations
 
 import argparse
+import csv
 import pathlib
 import time
+from datetime import datetime
 from pathlib import Path
-from typing import Tuple
+from typing import List, Tuple
 
 import cv2
 import numpy as np
@@ -58,6 +60,8 @@ def main() -> None:
     parser.add_argument("--deadband", type=float, default=0.06, help="Duz gitme toleransi (0..0.5).")
     parser.add_argument("--no-v4l2", action="store_true", help="Windows veya varsayilan backend ile ac.")
     parser.add_argument("--cpu", action="store_true", help="CUDA yerine CPU kullan.")
+    parser.add_argument("--save-every", type=int, default=5, help="Her N karede 1 onizleme fotografi kaydet (0=kaydetme).")
+    parser.add_argument("--no-log", action="store_true", help="CSV ve goruntu kaydini kapat.")
     args = parser.parse_args()
 
     if not args.ckpt.exists():
@@ -99,6 +103,29 @@ def main() -> None:
 
     print("Canli tahmin basladi. Cikmak icin Q veya ESC.")
     prev_t = time.perf_counter()
+    start_t = prev_t
+    frame_idx = 0
+    saved_frames = 0
+    infer_times: List[float] = []
+    fps_list: List[float] = []
+    dir_counts = {"SOL": 0, "DUZ": 0, "SAG": 0}
+
+    log_dir: Path | None = None
+    frames_dir: Path | None = None
+    csv_file = None
+    csv_writer = None
+
+    if not args.no_log:
+        stamp = datetime.now().strftime("jetson_preview_%Y%m%d_%H%M%S")
+        log_dir = Path("logs") / stamp
+        frames_dir = log_dir / "frames"
+        frames_dir.mkdir(parents=True, exist_ok=True)
+        csv_file = (log_dir / "telemetry.csv").open("w", newline="", encoding="utf-8")
+        csv_writer = csv.writer(csv_file)
+        csv_writer.writerow(
+            ["frame_idx", "elapsed_s", "x_norm", "y_norm", "pred_x", "pred_y", "error", "direction", "infer_ms", "fps"]
+        )
+        print(f"Log kaydi aktif: {log_dir}")
 
     try:
         while True:
@@ -125,6 +152,11 @@ def main() -> None:
             now = time.perf_counter()
             fps = 1.0 / max(1e-6, now - prev_t)
             prev_t = now
+            elapsed_s = now - start_t
+            frame_idx += 1
+            infer_times.append(infer_ms)
+            fps_list.append(fps)
+            dir_counts[direction] += 1
 
             canvas = frame.copy()
             cv2.line(canvas, (orig_w // 2, crop_top_px), (orig_w // 2, orig_h), (100, 100, 100), 1)
@@ -139,6 +171,26 @@ def main() -> None:
             )
             cv2.putText(canvas, info, (14, 34), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
 
+            if csv_writer is not None:
+                csv_writer.writerow(
+                    [
+                        frame_idx,
+                        round(elapsed_s, 3),
+                        round(x_norm, 4),
+                        round(y_norm, 4),
+                        px,
+                        py,
+                        round(error, 4),
+                        direction,
+                        round(infer_ms, 2),
+                        round(fps, 2),
+                    ]
+                )
+            if frames_dir is not None and args.save_every > 0 and (frame_idx % args.save_every == 1):
+                small = cv2.resize(canvas, (640, 360), interpolation=cv2.INTER_AREA)
+                cv2.imwrite(str(frames_dir / f"frame_{frame_idx:06d}.jpg"), small, [cv2.IMWRITE_JPEG_QUALITY, 85])
+                saved_frames += 1
+
             cv2.imshow("LaneCNN Canli Onizleme (Motorsuz)", canvas)
             key = cv2.waitKey(1) & 0xFF
             if key in (ord("q"), ord("Q"), 27):
@@ -146,6 +198,15 @@ def main() -> None:
     finally:
         cap.release()
         cv2.destroyAllWindows()
+        if csv_file is not None:
+            csv_file.close()
+        if infer_times:
+            print("\n--- JETSON CANLI TEST OZETI ---")
+            print(f"Toplam kare: {frame_idx} | Kaydedilen gorsel: {saved_frames}")
+            print(f"Ortalama inference: {np.mean(infer_times):.2f} ms | Ortalama FPS: {np.mean(fps_list):.2f}")
+            print(f"Yon dagilimi: {dir_counts}")
+            if log_dir is not None:
+                print(f"Log klasoru: {log_dir}")
 
 
 if __name__ == "__main__":

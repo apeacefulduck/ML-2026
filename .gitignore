@@ -13,6 +13,7 @@ data/*/zips/
 
 # Model checkpoints & temporary files
 checkpoints/
+logs/
 *.pt
 *.pth
 *.onnx
