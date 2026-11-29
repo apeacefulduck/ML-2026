@@ -8,6 +8,7 @@ and FPS/latency.
 from __future__ import annotations
 
 import argparse
+import pathlib
 import time
 from pathlib import Path
 from typing import Tuple
@@ -56,12 +57,15 @@ def main() -> None:
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")
     parser.add_argument("--deadband", type=float, default=0.06, help="Duz gitme toleransi (0..0.5).")
     parser.add_argument("--no-v4l2", action="store_true", help="Windows veya varsayilan backend ile ac.")
+    parser.add_argument("--cpu", action="store_true", help="CUDA yerine CPU kullan.")
     args = parser.parse_args()
 
     if not args.ckpt.exists():
         raise FileNotFoundError(f"Checkpoint bulunamadi: {args.ckpt}")
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu" if args.cpu or not torch.cuda.is_available() else "cuda")
+    if pathlib.os.name != "nt":
+        pathlib.WindowsPath = pathlib.PosixPath  # type: ignore[misc]
     ckpt = torch.load(args.ckpt, map_location=device, weights_only=False)
     ckpt_args = ckpt.get("args", {})
     img_width = int(ckpt_args.get("img_width", 224))
@@ -71,6 +75,16 @@ def main() -> None:
     model = LaneCNN(dropout=0.2).to(device)
     model.load_state_dict(ckpt["model_state"])
     model.eval()
+
+    if device.type == "cuda":
+        try:
+            with torch.no_grad():
+                _ = model(torch.zeros((1, 3, img_height, img_width), device=device))
+        except RuntimeError as exc:
+            print(f"CUDA uyarisi ({exc}); CPU moduna geciliyor.")
+            device = torch.device("cpu")
+            model = model.to(device)
+
     print(f"Model yuklendi ({device}) | Giris: {img_width}x{img_height} | Kirpma: {crop_top_frac}")
 
     backend = cv2.CAP_ANY if args.no_v4l2 else cv2.CAP_V4L2

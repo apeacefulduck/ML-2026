@@ -244,7 +244,8 @@ def main() -> None:
         if va_loss < best_val_loss:
             best_val_loss = va_loss
             best_epoch = epoch
-            torch.save({"model_state": model.state_dict(), "args": vars(args)}, args.ckpt_path)
+            safe_args = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
+            torch.save({"model_state": model.state_dict(), "args": safe_args}, args.ckpt_path)
 
         if epoch == 1 or epoch % 10 == 0 or epoch == args.epochs:
             print(
