@@ -100,32 +100,28 @@ Telefon veya Windows PC ── yerel Wi-Fi ──► ESP32-S3
 | Parça | Güncel bilgi | Durum / not |
 |---|---|---|
 | NVIDIA Jetson Orin Nano Super | Ubuntu; kamera/ML/seri iletişim | İşletim sistemi ve temel kamera/seri testleri yapıldı. Araç üstü nihai montaj teyitsiz. |
-| ESP32-S3 | İki USB portlu geliştirme kartı | Motor kontrolü ve seri/Wi-Fi denemelerinde kullanılıyor. Tam kart varyantı teyitsiz. |
-| L298N | DC motor sürücüsü | Yer değişikliği sonrasında yönler tersine döndü; yazılım düzeltmesi istendi. Sürücü adedi ve nihai pin haritası kaynak kodundan doğrulanmalı. |
-| VL53L0X | I²C ToF mesafe sensörü | Son firmware/seri telemetri bunu gösteriyor; aralıklı geçersiz ölçümler var. |
+| ESP32-S3 | ESP32-S3 N16R8 (16 MB Flash, 8 MB PSRAM) | Motor kontrolü, VL53L0X okuma, 115200 baud USB seri ve Wi-Fi manuel sürüş. L298N ile fiziksel mesafe artırılınca kilitlenme/reset sorunları ortadan kalktı. |
+| L298N | Çift H-köprü DC motor sürücü (`XL4016` 7,5 V motor / `MP1584` 5 V lojik) | Pinler doğrulandı (`ENA=15, IN1=4, IN2=5, ENB=16, IN3=6, IN4=7`). `ENA/ENB/5V-EN` jumper'ları çıkarılmış. Polarite/kanal yönü `.ino` ile teyit edilmeli. |
+| VL53L0X | I²C ToF mesafe sensörü (`GPIO 17 SDA, GPIO 18 SCL, 0x29 @ 100 kHz, 3V3`) | `Adafruit VL53L0X 1.2.5`, `LONG_RANGE` modu (`XSHUT/GPIO1` boş). Güvenlik: `>30 cm` PWM 100, `20–30 cm` PWM 65, `<=20 cm`/geçersiz/`>400 ms` eski veride duruş. |
 | HC-SR04 | İlk proje önerisindeki ultrasonik sensör | Güncel denemelerde VL53L0X kullanılıyor. İlk formdaki donanım ile güncel uygulama arasındaki fark raporda açıklanmalı. |
 | A4Tech PK-925H | USB webcam | 1280×720 / 30 FPS kamera ayarı görülmüş. |
 | MP1584 | DC-DC buck dönüştürücü | ESP32-S3 5 V girişini beslemek için deneniyor; yükte gerilim düşümü bildirildi. |
 | DC motorlar ve RC şasi | Sağ/sol motor gruplarıyla yön kontrolü | ESP32 ile motor sürme denendi; nihai manevra oranları henüz ayarlanacak. |
 | Demo araç | Şerit görüntüsü toplama platformu | Virajları tek manevrada alamıyor; elle yönlendirme planlandı. Nihai RC araçla kamera geometrisi eşleşmeli. |
 | Taşınabilir karton pist | Sağ ve sol şerit sınırları | 27 Kasım'da güncellendi; birleşim yerlerinde bazı kartonlar yukarıda kalabiliyor. |
-| Batarya | 3S 8000 mAh LiPo yerleşim sorunu; 3 adet 18650 alternatifi tartışıldı | Nihai pil, BMS/koruma, akım kapasitesi, Jetson beslemesi ve güç dağıtımı doğrulanmadı. |
+| Batarya | 3S 5200 mAh LiPo (11,1 V nominal) + `XL4016` (7,5 V motor) + `MP1584` (5 V) | Jetson için ayrı güç dönüştürücü konfigürasyonu doğrulanacak. Tüm devrelerde ortak GND zorunlu. |
 
 **Önemli değişiklik:** 26 Ekim bağlamında HC-SR04 bulunmasına rağmen Kasım sonundaki uygulama `VL53L0X.h` kullanan ESP32-S3 kodu ve ToF ölçüm kayıtlarına geçmiş durumda. Bu, sensörün güncel uygulamadaki değişimidir; mesafe kararının ESP32'de kural tabanlı kalması değişmemiştir. Ders öneri formunda donanım revizyonu onaylandı mı bilinmiyor.
 
-### 4.1 Motor bağlantısı ve yön mantığı
+### 4.1 Motor bağlantısı ve yön mantığı (30 Kasım güncellemesi)
 
-Eski ESP32-S3 kod kesitinde şu başlıklar görünüyordu:
-
-```cpp
-#include <Wire.h>
-#include <VL53L0X.h>
-#include <ctype.h>
-// SAG MOTORLAR
-const int ENA = 15;
-```
-
-Bu yalnız eski ve kısmi bir kod kesitidir. `ENA = 15` değerinin son firmware'de değişmediğini varsayma; diğer pinler görünmediği için uydurma. Güncel bağlantı listesini ve çalışan `.ino` dosyasını referans al.
+Kullanıcı tarafından paylaşılan kesin GPIO haritası:
+- **ESP32-S3 N16R8 – L298N:** `ENA=GPIO 15`, `IN1=GPIO 4`, `IN2=GPIO 5` (`OUT1/OUT2`: sağ ön+arka paralel); `ENB=GPIO 16`, `IN3=GPIO 6`, `IN4=GPIO 7` (`OUT3/OUT4`: sol ön+arka paralel). `ENA`, `ENB`, `5V-EN` jumper'ları çıkarılmıştır; 4 TT DC redüktörlü motorla diferansiyel (skid-steer) sürüş yapılır.
+- **ESP32-S3 – VL53L0X:** `SDA=GPIO 17`, `SCL=GPIO 18`, `VIN=3V3`, `GND=GND` (`0x29`, `100 kHz`, Pololu `VL53L0X.h` — `calisankod.ino` içinde doğrulandı, `LONG_RANGE`, `XSHUT/GPIO1` bağlantısız).
+- **Motor polaritesi ve kanal eşlemesi (`calisankod.ino` doğrulaması):** `ENA/IN1/IN2` (`LOW/HIGH` = ileri) fiziksel **SOL** grubu, `ENB/IN3/IN4` (`HIGH/LOW` = ileri) fiziksel **SAĞ** grubudur (`A` komutu `solMotor(hiz), sagMotor(0)` çalıştırır). `test.jetson.ino` bu eşlemeyi koruyarak `M,<sol>,<sag>` ve yumuşak `A/D` + `500 ms` watchdog ekler.
+- **Seri hız ve PWM:** USB seri hızı **115200 baud**; PWM aralığı `0–255` (normal `100`, yavaş `65`).
+- **Engel güvenlik kuralları:** Ölçüm aralığı `100 ms`, maksimum veri yaşı `400 ms`. `>30 cm`: PWM 100; `20–30 cm`: PWM 65; `<=20 cm`, geçersiz ölçüm veya `>400 ms` eski veride güvenlik duruşu.
+- **Not:** Eski bağlamda kalan `.ino` kaynak kodundaki kesin `HIGH/LOW` yön polaritesi ve tam seri mesaj formatı hâlâ `.ino` dosyası görülerek doğrulanmalıdır.
 
 [KESİN] L298N yer değişikliği nedeniyle araç yönleri tam tersine dönmüştür; yeni kontrol yazılımında bu dikkate alınmalıdır. Ancak tersliğin fiziksel sağ/sol grup değişimi mi, polarite değişimi mi veya başka bir eşleme mi olduğu kaynak kodu ve tekerlek testiyle netleştirilmelidir. Önce tek tek motor gruplarını test et, sonra W/S/A/D eşlemesini doğrula. Arayüzde W her zaman fiziksel ileri, S geri, A sol, D sağ anlamına gelmelidir.
 
