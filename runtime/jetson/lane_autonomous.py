@@ -42,16 +42,17 @@ def compute_differential_pwm(
     base_pwm: int,
     kp: float,
     deadband: float,
-    min_inner_ratio: float = 0.25,
+    turn_boost: int = 55,
+    min_inner_pwm: int = 0,
 ) -> Tuple[int, int, str, float]:
-    """Convert normalized x target to smooth left/right PWM values."""
+    """Convert normalized x target to left/right PWM values with skid-steer torque boost."""
     error = x_norm - 0.5
     if abs(error) <= deadband:
         return base_pwm, base_pwm, "DUZ", error
 
     turn = min(1.0, (abs(error) - deadband) * kp)
-    inner_pwm = int(round(base_pwm * max(min_inner_ratio, 1.0 - (1.0 - min_inner_ratio) * turn)))
-    outer_pwm = base_pwm
+    inner_pwm = int(round(base_pwm * (1.0 - turn) + min_inner_pwm * turn))
+    outer_pwm = min(255, int(round(base_pwm + turn * turn_boost)))
 
     if error < 0:
         return inner_pwm, outer_pwm, "SOL", error
@@ -96,8 +97,10 @@ def main() -> None:
     parser.add_argument("--baud", type=int, default=115200, help="Seri hiz.")
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")
     parser.add_argument("--base-pwm", type=int, default=90, help="Temel ileri PWM (0-255).")
-    parser.add_argument("--kp", type=float, default=2.2, help="Viraj donus kazanci.")
-    parser.add_argument("--deadband", type=float, default=0.05, help="Duz gitme toleransi.")
+    parser.add_argument("--kp", type=float, default=3.5, help="Viraj donus kazanci.")
+    parser.add_argument("--deadband", type=float, default=0.04, help="Duz gitme toleransi.")
+    parser.add_argument("--turn-boost", type=int, default=55, help="Virajda dis teker ek PWM gucu.")
+    parser.add_argument("--min-inner-pwm", type=int, default=0, help="Tam donuste ic teker PWM (orn: 0 veya -40).")
     parser.add_argument("--mode", choices=["pwm", "wasd"], default="pwm", help="Komut protokolu.")
     parser.add_argument("--dry-run", action="store_true", help="Seri port acmadan sadece test et.")
     parser.add_argument("--no-gui", action="store_true", help="Pencere acmadan calis.")
@@ -164,7 +167,7 @@ def main() -> None:
             x_norm = float(np.clip(pred[0], 0.0, 1.0))
             y_norm = float(np.clip(pred[1], 0.0, 1.0))
             sol_pwm, sag_pwm, direction, error = compute_differential_pwm(
-                x_norm, args.base_pwm, args.kp, args.deadband
+                x_norm, args.base_pwm, args.kp, args.deadband, args.turn_boost, args.min_inner_pwm
             )
 
             if paused:
