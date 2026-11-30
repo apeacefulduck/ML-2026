@@ -136,6 +136,18 @@
 | 2D Öklid P90 (px) | 156.49 | **113.69** | 383.90 | **205.31** | **%46.5 ↓** |
 | 2D Öklid RMSE (px) | 99.57 | **69.76** | 206.10 | **127.26** | **%38.3 ↓** |
 
+### Deney 4 — Gerçek RC Araç Viraj Çıkışı + Gece Verisi (`933 ok`, `224×128`, `80 epoch`) (30 Kasım 2026)
+- **Eklenen Veriler:** `viraj1` (`141 ok`, `x: 46..1261`) ve `viraj1gece` (`119 ok`, `x: 52..1187`) — gerçek RC araç üzerinden tam sağ/sol viraj giriş, orta ve çıkış geçişleri.
+- **Veri Seti & Split (`ml/lane/split.py`, `seed=42`):**
+  - **Train:** 17 oturum, `603` kare (%64.6) — `viraj1` ve `viraj1gece` dahil.
+  - **Val:** 6 oturum, `189` kare (%20.3).
+  - **Test:** 5 oturum, `141` kare (%15.1) — `karsivirajorta2`, `ortaviraj2`, `sagdan`, `011254`, `011639`.
+- **En iyi doğrulama (Val):** Epoch `40` — `best_val_loss = 0.026856` (`test_loss = 0.036518`)
+- **Test Seti Metrikleri (`141` ağır viraj ağırlıklı test karesi, `1280×720`):**
+  - `x` MAE: **`90.09` px** (`%7.0` genişlik) | `y` MAE: **`40.03` px** (`%5.6` yükseklik)
+  - 2D Öklid — Ortalama: **`107.14` px** | Medyan: **`84.54` px** | P90: **`206.44` px** | RMSE: **`136.17` px**
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_exp4_full_224x128_best.pt`, `experiments/lane_exp4_full_224x128/metrics.json`, `experiments/lane_exp4_full_224x128/loss_curve.png`
+
 ---
 
 ## 4. Pilot Sonrası Ekstra Veri İhtiyacı ve Sonraki Deneyler (Sunum İçin Yol Haritası)

@@ -53,7 +53,7 @@ def main() -> None:
     parser.add_argument(
         "--ckpt",
         type=Path,
-        default=Path("checkpoints/lane_exp3_revised_224x128_best.pt"),
+        default=Path("checkpoints/lane_exp4_full_224x128_best.pt"),
         help="Egitilmis model checkpoint dosyasi (.pt).",
     )
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")

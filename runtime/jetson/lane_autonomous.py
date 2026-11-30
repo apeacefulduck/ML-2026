@@ -92,7 +92,7 @@ def load_lane_model(ckpt_path: Path, force_cpu: bool) -> Tuple[LaneCNN, torch.de
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Jetson + ESP32-S3 otonom şerit takibi kontrolcusu.")
-    parser.add_argument("--ckpt", type=Path, default=Path("checkpoints/lane_exp3_revised_224x128_best.pt"))
+    parser.add_argument("--ckpt", type=Path, default=Path("checkpoints/lane_exp4_full_224x128_best.pt"))
     parser.add_argument("--port", type=str, default="/dev/ttyACM0", help="ESP32 seri portu.")
     parser.add_argument("--baud", type=int, default=115200, help="Seri hiz.")
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")
