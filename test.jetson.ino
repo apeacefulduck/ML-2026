@@ -30,6 +30,8 @@ VL53L0X sensor;
 // =====================================
 const int NORMAL_HIZ = 100;
 const int YAVAS_HIZ = 65;
+const int KALKIS_HIZ = 85;
+const unsigned long KALKIS_SURE_MS = 65;
 
 const float YAVASLAMA_MESAFESI = 35.0;
 const float DURMA_MESAFESI = 23.0;
@@ -132,6 +134,16 @@ void pwmUygula(char komutEtiketi, int solHedef, int sagHedef) {
 
   int sol = mesafeyeGoreOlcekle(istenenSolPWM);
   int sag = mesafeyeGoreOlcekle(istenenSagPWM);
+
+  // Durur halden dusuk PWM kalkisinda kisa statik surtunme yenme darbesi
+  if (aktifSolPWM == 0 && aktifSagPWM == 0) {
+    int kSol = (sol > 0 && sol < KALKIS_HIZ) ? KALKIS_HIZ : ((sol < 0 && -sol < KALKIS_HIZ) ? -KALKIS_HIZ : sol);
+    int kSag = (sag > 0 && sag < KALKIS_HIZ) ? KALKIS_HIZ : ((sag < 0 && -sag < KALKIS_HIZ) ? -KALKIS_HIZ : sag);
+    if (kSol != sol || kSag != sag) {
+      fizikselMotorSur(kSol, kSag);
+      delay(KALKIS_SURE_MS);
+    }
+  }
 
   fizikselMotorSur(sol, sag);
 

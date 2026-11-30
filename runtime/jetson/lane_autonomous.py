@@ -38,25 +38,32 @@ def preprocess_frame(
 
 
 def compute_differential_pwm(
-    x_norm: float,
+    x_smooth: float,
+    d_error: float,
     base_pwm: int,
     kp: float,
+    kd: float,
     deadband: float,
-    turn_boost: int = 55,
+    turn_boost: int = 50,
     min_inner_pwm: int = 0,
 ) -> Tuple[int, int, str, float]:
-    """Convert normalized x target to left/right PWM values with skid-steer torque boost."""
-    error = x_norm - 0.5
-    if abs(error) <= deadband:
-        return base_pwm, base_pwm, "DUZ", error
+    """Convert smoothed x target and derivative into left/right PWM values (PD control)."""
+    raw_error = x_smooth - 0.5
+    if abs(raw_error) <= deadband:
+        return base_pwm, base_pwm, "DUZ", raw_error
 
-    turn = min(1.0, (abs(error) - deadband) * kp)
+    # PD control: error drives turn, derivative damps fast swings back toward center
+    eff_error = raw_error + kd * d_error
+    if abs(eff_error) <= deadband:
+        return base_pwm, base_pwm, "DUZ", raw_error
+
+    turn = min(1.0, (abs(eff_error) - deadband) * kp)
     inner_pwm = int(round(base_pwm * (1.0 - turn) + min_inner_pwm * turn))
     outer_pwm = min(255, int(round(base_pwm + turn * turn_boost)))
 
-    if error < 0:
-        return inner_pwm, outer_pwm, "SOL", error
-    return outer_pwm, inner_pwm, "SAG", error
+    if eff_error < 0:
+        return inner_pwm, outer_pwm, "SOL", raw_error
+    return outer_pwm, inner_pwm, "SAG", raw_error
 
 
 def load_lane_model(ckpt_path: Path, force_cpu: bool) -> Tuple[LaneCNN, torch.device, int, int, float]:
@@ -96,11 +103,13 @@ def main() -> None:
     parser.add_argument("--port", type=str, default="/dev/ttyACM0", help="ESP32 seri portu.")
     parser.add_argument("--baud", type=int, default=115200, help="Seri hiz.")
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")
-    parser.add_argument("--base-pwm", type=int, default=90, help="Temel ileri PWM (0-255).")
-    parser.add_argument("--kp", type=float, default=3.5, help="Viraj donus kazanci.")
+    parser.add_argument("--base-pwm", type=int, default=62, help="Temel ileri PWM (0-255).")
+    parser.add_argument("--kp", type=float, default=3.5, help="Viraj donus kazanci (P).")
+    parser.add_argument("--kd", type=float, default=1.2, help="Salinim sonumleme kazanci (D).")
+    parser.add_argument("--ema-alpha", type=float, default=0.45, help="EMA yumusatma katsayisi (0..1, kucuk=daha yumusak).")
     parser.add_argument("--deadband", type=float, default=0.04, help="Duz gitme toleransi.")
-    parser.add_argument("--turn-boost", type=int, default=55, help="Virajda dis teker ek PWM gucu.")
-    parser.add_argument("--min-inner-pwm", type=int, default=0, help="Tam donuste ic teker PWM (orn: 0 veya -40).")
+    parser.add_argument("--turn-boost", type=int, default=50, help="Virajda dis teker ek PWM gucu.")
+    parser.add_argument("--min-inner-pwm", type=int, default=0, help="Tam donuste ic teker PWM (kartonu kaydirmamak icin 0).")
     parser.add_argument("--mode", choices=["pwm", "wasd"], default="pwm", help="Komut protokolu.")
     parser.add_argument("--dry-run", action="store_true", help="Seri port acmadan sadece test et.")
     parser.add_argument("--no-gui", action="store_true", help="Pencere acmadan calis.")
@@ -142,6 +151,8 @@ def main() -> None:
 
     paused = False
     frame_idx = 0
+    x_smooth: float | None = None
+    prev_x_smooth: float | None = None
     start_t = time.perf_counter()
     prev_t = start_t
     last_send_t = 0.0
@@ -166,8 +177,16 @@ def main() -> None:
 
             x_norm = float(np.clip(pred[0], 0.0, 1.0))
             y_norm = float(np.clip(pred[1], 0.0, 1.0))
+            if x_smooth is None:
+                x_smooth = x_norm
+                prev_x_smooth = x_norm
+            else:
+                prev_x_smooth = x_smooth
+                x_smooth = args.ema_alpha * x_norm + (1.0 - args.ema_alpha) * x_smooth
+            d_error = x_smooth - float(prev_x_smooth)
+
             sol_pwm, sag_pwm, direction, error = compute_differential_pwm(
-                x_norm, args.base_pwm, args.kp, args.deadband, args.turn_boost, args.min_inner_pwm
+                x_smooth, d_error, args.base_pwm, args.kp, args.kd, args.deadband, args.turn_boost, args.min_inner_pwm
             )
 
             if paused:
