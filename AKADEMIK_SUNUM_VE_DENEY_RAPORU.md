@@ -158,18 +158,6 @@
   - 2D Öklid — Ortalama: `107.14` → **`98.84` px** (**%7.7 ↓**) | Medyan: `84.54` → **`75.26` px** (**%11.0 ↓**) | P90: `206.44` → **`190.92` px** (**%7.5 ↓**) | RMSE: `136.17` → **`119.98` px** (**%11.9 ↓**)
 - **Checkpoint & Kayıtlar:** `checkpoints/lane_exp5_aug_224x128_best.pt`, `experiments/lane_exp5_aug_224x128/metrics.json`, `experiments/lane_exp5_aug_224x128/loss_curve.png` (Jetson varsayılan checkpoint'i güncellendi).
 
-### Deney 6 — `virajici2` Viraj İçi/Çıkışı Verisi + Gelişmiş Augmentation (`1.148 ok`, `224×128`, `80 epoch`) (30 Kasım 2026)
-- **Eklenen Veri:** `virajici2` oturumu (`355` ham kare → görsel doğrulamalı OpenCV siyah-şerit segmentasyonu ile **`212 ok` / `143 skip`**). Toplam veri seti **`1.968` işlenmiş kare (`1.148 ok` / `820 skip`)**.
-- **Veri Seti & Split (`ml/lane/split.py`, `seed=42`):**
-  - **Train:** `15` oturum, **`753` kare** (%65.6) — `viraj1`, `viraj1gece`, `virajici2` dahil.
-  - **Val:** `8` oturum, **`197` kare** (%17.2).
-  - **Test:** `6` oturum, **`198` kare** (%17.2).
-- **En iyi doğrulama (Val):** Epoch `80` — `best_val_loss = 0.039091` (`test_loss = 0.040412`)
-- **Test Seti Metrikleri (`198` kare, `6` oturum, `1280×720`):**
-  - `x` MAE: **`86.69` px** (`%6.8` genişlik) | `y` MAE: **`30.72` px** (`%4.3` yükseklik)
-  - 2D Öklid — Ortalama: **`98.36` px** | Medyan: **`65.44` px** | P90: **`220.28` px** | RMSE: **`135.40` px**
-- **Checkpoint & Kayıtlar:** `checkpoints/lane_exp6_virajici2_224x128_best.pt`, `experiments/lane_exp6_virajici2_224x128/metrics.json`, `experiments/lane_exp6_virajici2_224x128/loss_curve.png` (Jetson varsayılan checkpoint'i güncellendi).
-
 ---
 
 ## 4. Pilot Sonrası Ekstra Veri İhtiyacı ve Sonraki Deneyler (Sunum İçin Yol Haritası)
