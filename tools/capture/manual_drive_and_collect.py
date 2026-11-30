@@ -55,6 +55,7 @@ def main() -> None:
     parser.add_argument("--sample-fps", type=float, default=4.0, help="Saniyede kaydedilecek kare sayisi.")
     parser.add_argument("--pwm", type=int, default=95, help="Baslangic surus PWM (0-255).")
     parser.add_argument("--name", type=str, default=None, help="Oturum adi (opsiyonel).")
+    parser.add_argument("--no-esp", action="store_true", help="ESP32 olmadan sadece kayit al.")
     parser.add_argument("--no-v4l2", action="store_true", help="V4L2 yerine varsayilan backend.")
     args = parser.parse_args()
 
@@ -68,10 +69,17 @@ def main() -> None:
     for folder in (image_dir, video_dir, metadata_dir):
         folder.mkdir(parents=True, exist_ok=True)
 
-    ser = serial.Serial(args.port, args.baud, timeout=0.05)
-    time.sleep(2.0)
-    ser.reset_input_buffer()
-    print(f"ESP32 baglandi: {args.port} @ {args.baud}")
+    ser = None
+    if not args.no_esp:
+        try:
+            ser = serial.Serial(args.port, args.baud, timeout=0.05)
+            time.sleep(2.0)
+            ser.reset_input_buffer()
+            print(f"ESP32 baglandi: {args.port} @ {args.baud}")
+        except serial.SerialException as exc:
+            print(f"ESP32 baglanamadi ({exc}) -> ESP'siz SADECE KAYIT modunda devam ediliyor.")
+    else:
+        print("ESP'siz SADECE KAYIT modu aktif.")
 
     backend = cv2.CAP_ANY if args.no_v4l2 else cv2.CAP_V4L2
     cap = cv2.VideoCapture(args.camera, backend)
@@ -80,7 +88,8 @@ def main() -> None:
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
     cap.set(cv2.CAP_PROP_FPS, 30)
     if not cap.isOpened():
-        ser.close()
+        if ser is not None:
+            ser.close()
         raise SystemExit("Kamera acilamadi.")
 
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
@@ -124,7 +133,7 @@ def main() -> None:
                         next_save = elapsed + interval
 
                 now = time.monotonic()
-                if now - last_send >= 0.08:
+                if ser is not None and (now - last_send >= 0.08):
                     msg = cmd_to_pwm(active_cmd, base_pwm)
                     ser.write((msg + "\n").encode("ascii"))
                     last_send = now
@@ -162,7 +171,8 @@ def main() -> None:
                     break
                 if key in (ord("x"), ord("X"), ord(" ")):
                     active_cmd = "X"
-                    ser.write(b"X\n")
+                    if ser is not None:
+                        ser.write(b"X\n")
                 elif key in (ord("w"), ord("W")):
                     active_cmd = "W"
                 elif key in (ord("s"), ord("S")):
@@ -183,9 +193,10 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        ser.write(b"X\n")
-        time.sleep(0.1)
-        ser.close()
+        if ser is not None:
+            ser.write(b"X\n")
+            time.sleep(0.1)
+            ser.close()
         cap.release()
         writer.release()
         cv2.destroyAllWindows()
