@@ -148,6 +148,16 @@
   - 2D Öklid — Ortalama: **`107.14` px** | Medyan: **`84.54` px** | P90: **`206.44` px** | RMSE: **`136.17` px**
 - **Checkpoint & Kayıtlar:** `checkpoints/lane_exp4_full_224x128_best.pt`, `experiments/lane_exp4_full_224x128/metrics.json`, `experiments/lane_exp4_full_224x128/loss_curve.png`
 
+### Deney 5 — Şerit Odaklı Gelişmiş Veri Artırma Ablation (`933 ok`, `224×128`, `80 epoch`) (30 Kasım 2026)
+- **Değişiklik (`ml/lane/dataset.py`):** Aynı train/val/test bölünmesi (`603 / 189 / 141`) ve aynı `LaneCNN` mimarisi üzerinde sadece train aşamasına geometrik + fotometrik artırmalar eklendi:
+  - Yatay ayna (`p=0.5`), affine kaydırma + döndürme (`±12%` yatay kaydırma, `±4%` dikey, `±8°` açı, `p=0.65`, hedef `(x, y)` koordinatı aynı matrisle güncellenir),
+  - Genişletilmiş parlaklık/kontrast (`alpha: 0.75..1.25`, `beta: ±35`), sentetik gölge (`p=0.35`), bölgesel silme / cutout (`p=0.30`), Gaussian blur (`p=0.2`).
+- **En iyi doğrulama (Val):** Epoch `63` — `best_val_loss = 0.027172` (`test_loss = 0.044840`)
+- **Test Seti Metrikleri (`141` ağır viraj ağırlıklı test karesi, Deney 4 ile birebir aynı test seti):**
+  - `x` MAE: `90.09` → **`82.56` px** (**%8.4 ↓**) | `y` MAE: `40.03` → **`38.52` px** (**%3.8 ↓**)
+  - 2D Öklid — Ortalama: `107.14` → **`98.84` px** (**%7.7 ↓**) | Medyan: `84.54` → **`75.26` px** (**%11.0 ↓**) | P90: `206.44` → **`190.92` px** (**%7.5 ↓**) | RMSE: `136.17` → **`119.98` px** (**%11.9 ↓**)
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_exp5_aug_224x128_best.pt`, `experiments/lane_exp5_aug_224x128/metrics.json`, `experiments/lane_exp5_aug_224x128/loss_curve.png` (Jetson varsayılan checkpoint'i güncellendi).
+
 ---
 
 ## 4. Pilot Sonrası Ekstra Veri İhtiyacı ve Sonraki Deneyler (Sunum İçin Yol Haritası)

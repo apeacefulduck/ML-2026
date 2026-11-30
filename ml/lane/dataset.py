@@ -63,26 +63,72 @@ class LaneTargetDataset(Dataset):
     def __len__(self) -> int:
         return len(self._samples)
 
-    def _apply_augmentations(self, img: np.ndarray, x_norm: float) -> Tuple[np.ndarray, float]:
-        """Apply train-only photometric and horizontal-flip augmentations."""
+    def _apply_augmentations(
+        self, img: np.ndarray, x_norm: float, y_norm: float
+    ) -> Tuple[np.ndarray, float, float]:
+        """Apply train-only geometric (flip, shift/rotate) and photometric (shadow, cutout, blur) augmentations."""
+        h, w = img.shape[:2]
+
         if random.random() < 0.5:
             img = cv2.flip(img, 1)
             x_norm = 1.0 - x_norm
 
+        if random.random() < 0.65:
+            angle = random.uniform(-8.0, 8.0)
+            tx = random.uniform(-0.12, 0.12) * w
+            ty = random.uniform(-0.04, 0.04) * h
+            mat = cv2.getRotationMatrix2D((w * 0.5, h * 0.5), angle, 1.0)
+            mat[0, 2] += tx
+            mat[1, 2] += ty
+            img = cv2.warpAffine(
+                img,
+                mat,
+                (w, h),
+                flags=cv2.INTER_LINEAR,
+                borderMode=cv2.BORDER_REPLICATE,
+            )
+            px = x_norm * w
+            py = y_norm * h
+            new_x = mat[0, 0] * px + mat[0, 1] * py + mat[0, 2]
+            new_y = mat[1, 0] * px + mat[1, 1] * py + mat[1, 2]
+            x_norm = float(np.clip(new_x / w, 0.0, 1.0))
+            y_norm = float(np.clip(new_y / h, 0.0, 1.0))
+
         if random.random() < 0.7:
-            alpha = random.uniform(0.85, 1.15)  # contrast
-            beta = random.uniform(-25.0, 25.0)  # brightness
+            alpha = random.uniform(0.75, 1.25)  # contrast
+            beta = random.uniform(-35.0, 35.0)  # brightness
             img = np.clip(img.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
+
+        if random.random() < 0.35:
+            x1 = random.randint(0, w - 1)
+            x2 = random.randint(0, w - 1)
+            poly = np.array([[x1, 0], [x2, h], [w, h], [w, 0]], dtype=np.int32)
+            if random.random() < 0.5:
+                poly = np.array([[0, 0], [0, h], [x2, h], [x1, 0]], dtype=np.int32)
+            mask = np.zeros((h, w), dtype=np.uint8)
+            cv2.fillPoly(mask, [poly], 1)
+            shadow_factor = random.uniform(0.55, 0.80)
+            img_f = img.astype(np.float32)
+            img_f[mask == 1] *= shadow_factor
+            img = np.clip(img_f, 0, 255).astype(np.uint8)
+
+        if random.random() < 0.30:
+            cw = random.randint(max(4, int(w * 0.10)), max(6, int(w * 0.22)))
+            ch = random.randint(max(4, int(h * 0.10)), max(6, int(h * 0.25)))
+            cx = random.randint(0, max(0, w - cw))
+            cy = random.randint(0, max(0, h - ch))
+            fill_val = int(np.mean(img))
+            img[cy : cy + ch, cx : cx + cw] = fill_val
 
         if random.random() < 0.2:
             img = cv2.GaussianBlur(img, (3, 3), 0)
 
-        return img, x_norm
+        return img, x_norm, y_norm
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, Dict[str, object]]:
         img, x_norm, y_norm, meta = self._samples[idx]
         if self.augment:
-            img, x_norm = self._apply_augmentations(img.copy(), x_norm)
+            img, x_norm, y_norm = self._apply_augmentations(img.copy(), x_norm, y_norm)
 
         tensor = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
         target = torch.tensor([x_norm, y_norm], dtype=torch.float32)
