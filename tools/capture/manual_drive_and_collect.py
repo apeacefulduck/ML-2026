@@ -1,11 +1,11 @@
 """Manual ESP32-S3 driving from Jetson keyboard with simultaneous camera recording.
 
-Controls in preview window:
-    W / S / A / D : Latch Forward / Backward / Left / Right
-    X or SPACE    : Stop motors immediately
-    R             : Toggle recording ON / OFF
-    1 / 2 / 3     : Set base speed (75 / 95 / 120 PWM)
-    Q or ESC      : Stop motors, save recording, and exit
+Controls:
+    Hold W / S / A / D : Accelerate smoothly (Forward / Backward / Left / Right)
+    Release W/A/S/D    : Stop motors immediately
+    R                  : Toggle recording ON / OFF
+    1 / 2 / 3          : Set max PWM cap (95 / 115 / 135)
+    Q or ESC           : Stop motors, save recording, and exit
 """
 
 from __future__ import annotations
@@ -13,12 +13,19 @@ from __future__ import annotations
 import argparse
 import csv
 import re
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Set, Tuple
 
 import cv2
 import serial
+
+try:
+    from pynput import keyboard as pynput_keyboard
+except ImportError:
+    pynput_keyboard = None
 
 
 def ask_session_name(cli_name: str | None, image_root: Path, video_root: Path) -> str:
@@ -34,26 +41,73 @@ def ask_session_name(cli_name: str | None, image_root: Path, video_root: Path) -
     return cleaned
 
 
-def cmd_to_pwm(cmd: str, base_pwm: int) -> str:
-    """Map W/A/S/D/X to smooth differential M,sol,sag or X command."""
-    if cmd == "W":
-        return f"M,{base_pwm},{base_pwm}"
-    if cmd == "S":
-        return f"M,{-base_pwm},{-base_pwm}"
-    if cmd == "A":
-        return f"M,{int(round(base_pwm * 0.2))},{min(255, base_pwm + 45)}"
-    if cmd == "D":
-        return f"M,{min(255, base_pwm + 45)},{int(round(base_pwm * 0.2))}"
-    return "X"
+def compute_motor_pwms(cmd: str, pwm: int) -> Tuple[int, int, str]:
+    """Map active command and ramped PWM to (left_pwm, right_pwm, serial_msg)."""
+    if cmd == "W" and pwm > 0:
+        return pwm, pwm, f"M,{pwm},{pwm}"
+    if cmd == "S" and pwm > 0:
+        return -pwm, -pwm, f"M,{-pwm},{-pwm}"
+    if cmd == "A" and pwm > 0:
+        inner = int(round(pwm * 0.15))
+        return inner, pwm, f"M,{inner},{pwm}"
+    if cmd == "D" and pwm > 0:
+        inner = int(round(pwm * 0.15))
+        return pwm, inner, f"M,{pwm},{inner}"
+    return 0, 0, "X"
+
+
+def draw_hud(
+    preview,
+    width: int,
+    recording: bool,
+    saved_count: int,
+    active_cmd: str,
+    current_pwm: int,
+    max_pwm: int,
+    left_pwm: int,
+    right_pwm: int,
+    last_esp_msg: str,
+) -> None:
+    """Draw live recording status, controls, and live PWM bar on the preview frame."""
+    cv2.rectangle(preview, (0, 0), (width, 82), (20, 20, 20), -1)
+    rec_text = "REC ON" if recording else "REC PAUSED"
+    rec_color = (0, 0, 255) if recording else (180, 180, 180)
+    status_line = (
+        f"{rec_text} ({saved_count}) | YON: {active_cmd} | "
+        f"PWM: {current_pwm}/{max_pwm} (L:{left_pwm} R:{right_pwm})"
+    )
+    if last_esp_msg:
+        status_line += f" | {last_esp_msg[:30]}"
+    cv2.putText(preview, status_line, (12, 26), cv2.FONT_HERSHEY_SIMPLEX, 0.68, rec_color, 2)
+    cv2.putText(
+        preview,
+        "Basili Tut W/A/S/D: Yavasca Hizlan (Birakinca Dur) | R: Kayit | 1/2/3: Max PWM (95/115/135) | Q/ESC: Cikis",
+        (12, 50),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.52,
+        (200, 230, 255),
+        1,
+    )
+
+    bar_x, bar_y, bar_w, bar_h = 12, 60, min(420, width - 24), 14
+    cv2.rectangle(preview, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (70, 70, 70), -1)
+    fill_ratio = min(1.0, max(0.0, current_pwm / max(1, max_pwm)))
+    fill_w = int(round(bar_w * fill_ratio))
+    if fill_w > 0:
+        bar_color = (0, 220, 120) if fill_ratio < 0.7 else (0, 180, 255)
+        cv2.rectangle(preview, (bar_x, bar_y), (bar_x + fill_w, bar_y + bar_h), bar_color, -1)
+    cv2.rectangle(preview, (bar_x, bar_y), (bar_x + bar_w, bar_y + bar_h), (180, 180, 180), 1)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Jetson uzerinden manuel ESP32 surus + veri kaydi.")
+    parser = argparse.ArgumentParser(description="Jetson uzerinden basili-tut manuel ESP32 surus + veri kaydi.")
     parser.add_argument("--port", type=str, default="/dev/ttyACM0", help="ESP32 seri portu.")
     parser.add_argument("--baud", type=int, default=115200, help="Seri hiz.")
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")
     parser.add_argument("--sample-fps", type=float, default=4.0, help="Saniyede kaydedilecek kare sayisi.")
-    parser.add_argument("--pwm", type=int, default=95, help="Baslangic surus PWM (0-255).")
+    parser.add_argument("--min-pwm", type=int, default=50, help="Ilk basista baslangic PWM (0-255).")
+    parser.add_argument("--max-pwm", type=int, default=115, help="Basili tutunca cikilacak maksimum PWM (0-255).")
+    parser.add_argument("--ramp-rate", type=float, default=55.0, help="Saniyedeki PWM artis hizi.")
     parser.add_argument("--name", type=str, default=None, help="Oturum adi (opsiyonel).")
     parser.add_argument("--no-esp", action="store_true", help="ESP32 olmadan sadece kayit al.")
     parser.add_argument("--no-v4l2", action="store_true", help="V4L2 yerine varsayilan backend.")
@@ -97,23 +151,79 @@ def main() -> None:
     video_path = video_dir / f"{session}.avi"
     writer = cv2.VideoWriter(str(video_path), cv2.VideoWriter_fourcc(*"MJPG"), 30.0, (width, height))
 
-    active_cmd = "X"
-    base_pwm = args.pwm
+    key_lock = threading.Lock()
+    pressed_move_keys: Set[str] = set()
+    latest_move_key: str | None = None
+    toggle_rec_flag = False
+    quit_flag = False
+    new_max_pwm: int | None = None
+
+    listener = None
+    if pynput_keyboard is not None:
+        def on_press(key) -> None:
+            nonlocal latest_move_key, toggle_rec_flag, quit_flag, new_max_pwm
+            ch = getattr(key, "char", None)
+            if ch is None:
+                if key == pynput_keyboard.Key.esc:
+                    with key_lock:
+                        quit_flag = True
+                return
+            up = ch.upper()
+            with key_lock:
+                if up in ("W", "A", "S", "D"):
+                    pressed_move_keys.add(up)
+                    latest_move_key = up
+                elif up == "R":
+                    toggle_rec_flag = True
+                elif up == "Q":
+                    quit_flag = True
+                elif ch == "1":
+                    new_max_pwm = 95
+                elif ch == "2":
+                    new_max_pwm = 115
+                elif ch == "3":
+                    new_max_pwm = 135
+
+        def on_release(key) -> None:
+            nonlocal latest_move_key
+            ch = getattr(key, "char", None)
+            if ch is None:
+                return
+            up = ch.upper()
+            if up in ("W", "A", "S", "D"):
+                with key_lock:
+                    pressed_move_keys.discard(up)
+                    if latest_move_key == up:
+                        latest_move_key = next(iter(pressed_move_keys), None)
+
+        listener = pynput_keyboard.Listener(on_press=on_press, on_release=on_release)
+        listener.start()
+        print("Klavye modu: ANLIK BASILI-TUT (pynput aktif — tus birakildigi an durur).")
+    else:
+        print("UYARI: 'pynput' kurulu degil! Zaman-asimi modu aktif (en iyi deneyim icin: pip install pynput).")
+
+    max_pwm = args.max_pwm
+    min_pwm = min(args.min_pwm, max_pwm)
+    current_pwm = 0.0
+    prev_cmd = "STOP"
     recording = True
     saved_count = 0
     video_frames = 0
     interval = 1.0 / args.sample_fps
     start_t = time.monotonic()
+    prev_t = start_t
     next_save = 0.0
     last_send = 0.0
     last_esp_msg = ""
+    fallback_cmd = "STOP"
+    fallback_last_hit = 0.0
 
-    print(f"Oturum: {session} | Kayit ACIK (R ile ac/kapat) | W/A/S/D: Sur | X/SPACE: Dur | Q/ESC: Cik")
+    print(f"Oturum: {session} | Kayit ACIK | Basili Tut W/A/S/D: Sur (Max {max_pwm} PWM) | Birak: Dur | Q/ESC: Cik")
 
     try:
         with (metadata_dir / f"{session}.csv").open("w", newline="", encoding="utf-8") as csv_f:
             meta = csv.writer(csv_f)
-            meta.writerow(["image", "session", "cmd", "pwm", "video_frame", "timestamp_s"])
+            meta.writerow(["image", "session", "cmd", "left_pwm", "right_pwm", "video_frame", "timestamp_s"])
 
             while True:
                 ret, frame = cap.read()
@@ -121,7 +231,80 @@ def main() -> None:
                     print("Kamera karesi alinamadi.")
                     break
 
-                elapsed = time.monotonic() - start_t
+                now = time.monotonic()
+                dt = max(0.0, now - prev_t)
+                prev_t = now
+                elapsed = now - start_t
+
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), ord("Q"), 27):
+                    break
+
+                if listener is not None:
+                    with key_lock:
+                        if quit_flag:
+                            break
+                        if toggle_rec_flag:
+                            recording = not recording
+                            next_save = elapsed
+                            toggle_rec_flag = False
+                        if new_max_pwm is not None:
+                            max_pwm = new_max_pwm
+                            min_pwm = min(args.min_pwm, max_pwm)
+                            new_max_pwm = None
+                        active_cmd = latest_move_key if latest_move_key in pressed_move_keys else "STOP"
+                else:
+                    if key in (ord("w"), ord("W")):
+                        fallback_cmd = "W"
+                        fallback_last_hit = now
+                    elif key in (ord("s"), ord("S")):
+                        fallback_cmd = "S"
+                        fallback_last_hit = now
+                    elif key in (ord("a"), ord("A")):
+                        fallback_cmd = "A"
+                        fallback_last_hit = now
+                    elif key in (ord("d"), ord("D")):
+                        fallback_cmd = "D"
+                        fallback_last_hit = now
+                    elif key in (ord("r"), ord("R")):
+                        recording = not recording
+                        next_save = elapsed
+                    elif key == ord("1"):
+                        max_pwm = 95
+                        min_pwm = min(args.min_pwm, max_pwm)
+                    elif key == ord("2"):
+                        max_pwm = 115
+                        min_pwm = min(args.min_pwm, max_pwm)
+                    elif key == ord("3"):
+                        max_pwm = 135
+                        min_pwm = min(args.min_pwm, max_pwm)
+                    if now - fallback_last_hit > 0.35:
+                        fallback_cmd = "STOP"
+                    active_cmd = fallback_cmd
+
+                if active_cmd == "STOP":
+                    current_pwm = 0.0
+                else:
+                    if prev_cmd == "STOP" or current_pwm < min_pwm:
+                        current_pwm = float(min_pwm)
+                    else:
+                        current_pwm = min(float(max_pwm), current_pwm + args.ramp_rate * dt)
+
+                pwm_int = int(round(current_pwm))
+                left_pwm, right_pwm, serial_msg = compute_motor_pwms(active_cmd, pwm_int)
+
+                if ser is not None:
+                    just_stopped = active_cmd == "STOP" and prev_cmd != "STOP"
+                    if just_stopped or (now - last_send >= 0.05):
+                        ser.write((serial_msg + "\n").encode("ascii"))
+                        last_send = now
+                        while ser.in_waiting > 0:
+                            line = ser.readline().decode("utf-8", errors="ignore").strip()
+                            if line:
+                                last_esp_msg = line
+
+                prev_cmd = active_cmd
+
                 if recording:
                     writer.write(frame)
                     video_frames += 1
@@ -129,70 +312,28 @@ def main() -> None:
                         fname = f"frame_{saved_count + 1:06d}.jpg"
                         cv2.imwrite(str(image_dir / fname), frame, [cv2.IMWRITE_JPEG_QUALITY, 95])
                         saved_count += 1
-                        meta.writerow([fname, session, active_cmd, base_pwm, video_frames, round(elapsed, 3)])
+                        meta.writerow([fname, session, active_cmd, left_pwm, right_pwm, video_frames, round(elapsed, 3)])
                         next_save = elapsed + interval
 
-                now = time.monotonic()
-                if ser is not None and (now - last_send >= 0.08):
-                    msg = cmd_to_pwm(active_cmd, base_pwm)
-                    ser.write((msg + "\n").encode("ascii"))
-                    last_send = now
-                    while ser.in_waiting > 0:
-                        line = ser.readline().decode("utf-8", errors="ignore").strip()
-                        if line:
-                            last_esp_msg = line
-
                 preview = frame.copy()
-                cv2.rectangle(preview, (0, 0), (width, 64), (20, 20, 20), -1)
-                rec_text = "REC ON" if recording else "REC PAUSED"
-                rec_color = (0, 0, 255) if recording else (180, 180, 180)
-                cv2.putText(
+                draw_hud(
                     preview,
-                    f"{rec_text} ({saved_count}) | YON: {active_cmd} | PWM: {base_pwm} | {last_esp_msg[:45]}",
-                    (12, 26),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.68,
-                    rec_color,
-                    2,
-                )
-                cv2.putText(
-                    preview,
-                    "W/A/S/D: Sur | X/SPACE: Dur | R: Kayit Ac/Kapat | 1/2/3: Hiz (75/95/120) | Q/ESC: Cikis",
-                    (12, 52),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.55,
-                    (200, 230, 255),
-                    1,
+                    width,
+                    recording,
+                    saved_count,
+                    active_cmd,
+                    pwm_int,
+                    max_pwm,
+                    left_pwm,
+                    right_pwm,
+                    last_esp_msg,
                 )
                 cv2.imshow("Manuel Surus + Veri Kaydi", preview)
-
-                key = cv2.waitKey(1) & 0xFF
-                if key in (ord("q"), ord("Q"), 27):
-                    break
-                if key in (ord("x"), ord("X"), ord(" ")):
-                    active_cmd = "X"
-                    if ser is not None:
-                        ser.write(b"X\n")
-                elif key in (ord("w"), ord("W")):
-                    active_cmd = "W"
-                elif key in (ord("s"), ord("S")):
-                    active_cmd = "S"
-                elif key in (ord("a"), ord("A")):
-                    active_cmd = "A"
-                elif key in (ord("d"), ord("D")):
-                    active_cmd = "D"
-                elif key in (ord("r"), ord("R")):
-                    recording = not recording
-                    next_save = elapsed
-                elif key == ord("1"):
-                    base_pwm = 75
-                elif key == ord("2"):
-                    base_pwm = 95
-                elif key == ord("3"):
-                    base_pwm = 120
     except KeyboardInterrupt:
         pass
     finally:
+        if listener is not None:
+            listener.stop()
         if ser is not None:
             ser.write(b"X\n")
             time.sleep(0.1)
