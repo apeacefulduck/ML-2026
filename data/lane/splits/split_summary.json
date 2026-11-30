@@ -1,6 +1,6 @@
 {
   "seed": 42,
-  "total_ok": 933,
+  "total_ok": 1197,
   "splits": {
     "train": {
       "sessions": [
@@ -11,45 +11,47 @@
         "karsisagdan",
         "karsivirajsag",
         "karsivirajsol",
+        "ortaviraj",
         "session_20261129_011226_227004",
-        "session_20261129_011347_545424",
+        "session_20261129_011410_505457",
         "session_20261129_011441_551083",
-        "session_20261129_011706_389454",
+        "session_20261129_011639_395913",
         "session_20261129_011732_194202",
-        "session_20261129_012115_743653",
+        "session_20261129_012040_718698",
         "session_20261129_012132_165139",
         "viraj1",
         "viraj1gece",
-        "virajsag"
+        "virajici2",
+        "virajsag",
+        "virajsol"
       ],
-      "session_count": 17,
-      "samples": 603,
-      "ratio": 0.6463
+      "session_count": 20,
+      "samples": 813,
+      "ratio": 0.6792
     },
     "val": {
       "sessions": [
-        "karsisoldan",
-        "ortaviraj",
-        "session_20261129_011134_411806",
-        "session_20261129_011410_505457",
-        "session_20261129_012040_718698",
-        "virajsol"
+        "sagdan",
+        "session_20261129_011254_067547",
+        "session_20261129_011347_545424",
+        "virajgercek"
       ],
-      "session_count": 6,
-      "samples": 189,
-      "ratio": 0.2026
+      "session_count": 4,
+      "samples": 200,
+      "ratio": 0.1671
     },
     "test": {
       "sessions": [
+        "karsisoldan",
         "karsivirajorta2",
         "ortaviraj2",
-        "sagdan",
-        "session_20261129_011254_067547",
-        "session_20261129_011639_395913"
+        "session_20261129_011134_411806",
+        "session_20261129_011706_389454",
+        "session_20261129_012115_743653"
       ],
-      "session_count": 5,
-      "samples": 141,
-      "ratio": 0.1511
+      "session_count": 6,
+      "samples": 184,
+      "ratio": 0.1537
     }
   }
 }

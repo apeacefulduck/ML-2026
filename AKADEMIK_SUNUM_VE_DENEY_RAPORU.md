@@ -158,6 +158,18 @@
   - 2D Öklid — Ortalama: `107.14` → **`98.84` px** (**%7.7 ↓**) | Medyan: `84.54` → **`75.26` px** (**%11.0 ↓**) | P90: `206.44` → **`190.92` px** (**%7.5 ↓**) | RMSE: `136.17` → **`119.98` px** (**%11.9 ↓**)
 - **Checkpoint & Kayıtlar:** `checkpoints/lane_exp5_aug_224x128_best.pt`, `experiments/lane_exp5_aug_224x128/metrics.json`, `experiments/lane_exp5_aug_224x128/loss_curve.png` (Jetson varsayılan checkpoint'i güncellendi).
 
+### Deney 6 — Manuel `virajici2` + `virajgercek` Gerçek Sürüş Verisi (`1.197 ok`, `224×128`, `80 epoch`) (30 Kasım 2026)
+- **Eklenen Veriler (Tamamı Manuel İnsan Etiketi):** `virajici2` (`355` işlenen → `141 ok` / `214 skip`) ve `virajgercek` (`448` işlenen → `122 ok` / `326 skip`). Toplam veri seti **`2.410` işlenen kare (`1.197 ok` / `1.213 skip`)**.
+- **Veri Seti & Split (`ml/lane/split.py`, `seed=42`):**
+  - **Train:** `20` oturum, **`813` kare** (%67.9) — `viraj1`, `viraj1gece`, `virajici2` dahil.
+  - **Val:** `4` oturum, **`200` kare** (%16.7) — `virajgercek` dahil.
+  - **Test:** `6` oturum, **`184` kare** (%15.4).
+- **En iyi doğrulama (Val):** Epoch `34` — `best_val_loss = 0.039630` (`test_loss = 0.040288`)
+- **Test Seti Metrikleri (`184` kare, `6` oturum, `1280×720`):**
+  - `x` MAE: **`91.31` px** (`%7.1` genişlik) | `y` MAE: **`27.81` px** (`%3.9` yükseklik)
+  - 2D Öklid — Ortalama: **`102.21` px** | Medyan: **`56.51` px** | P90: **`247.43` px** | RMSE: **`146.45` px**
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_exp6_manual_224x128_best.pt`, `experiments/lane_exp6_manual_224x128/metrics.json`, `experiments/lane_exp6_manual_224x128/loss_curve.png` (Jetson varsayılan checkpoint'i güncellendi).
+
 ---
 
 ## 4. Pilot Sonrası Ekstra Veri İhtiyacı ve Sonraki Deneyler (Sunum İçin Yol Haritası)
