@@ -31,8 +31,8 @@ VL53L0X sensor;
 const int NORMAL_HIZ = 100;
 const int YAVAS_HIZ = 65;
 
-const float YAVASLAMA_MESAFESI = 30.0;
-const float DURMA_MESAFESI = 20.0;
+const float YAVASLAMA_MESAFESI = 35.0;
+const float DURMA_MESAFESI = 23.0;
 
 const unsigned long OLCUM_ARALIGI = 100;
 const unsigned long YAZDIRMA_ARALIGI = 500;
@@ -145,7 +145,8 @@ void mesafeOlc() {
   bool zamanAsimi = sensor.timeoutOccurred();
   sonOlcum = millis();
 
-  bool gecerli = !zamanAsimi && mesafeMM >= 20 && mesafeMM <= 2000;
+  // Sadece I2C timeout veya <20mm hatalidir; >2000mm (orn: 8190mm) onumuz acik demektir.
+  bool gecerli = !zamanAsimi && mesafeMM >= 20;
 
   if (!gecerli) {
     sensorGecerli = false;
@@ -160,7 +161,7 @@ void mesafeOlc() {
     return;
   }
 
-  mesafeCM = mesafeMM / 10.0f;
+  mesafeCM = (mesafeMM > 2000) ? 250.0f : (mesafeMM / 10.0f);
   sensorGecerli = true;
   sonGecerliOlcum = millis();
 
