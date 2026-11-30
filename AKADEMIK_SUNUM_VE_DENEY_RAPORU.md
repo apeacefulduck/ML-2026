@@ -157,3 +157,23 @@
   2. Sağ/sol sapma ve her iki viraj yönü için dengeli ek oturumlar,
   3. Nihai RC aracın kendi kamera montajından alınacak doğrulama/eğitim kareleri,
   4. **Ablation & Cross-Validation:** Veri artırma açık/kapalı karşılaştırması ve oturum bazlı `GroupKFold` deneyleri.
+
+---
+
+## 5. Jetson Orin Nano Gerçek Zamanlı Performans ve Pist Sürüş Telemetrisi (30 Kasım 2026)
+
+Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 otonom sürüş/test oturumu** (`17.510` kare, toplam `~763.6 sn` kayıt) gerçekleştirilmiştir. Tüm oturumlarda `LaneCNN` (`lane_exp4_full_224x128_best.pt`) PyTorch CPU üzerinde çalışmasına rağmen gerçek zamanlı hızda stabil kalmıştır:
+
+- **Çıkarım Gecikmesi (`infer_ms`):** Oturum ortalamaları **`11.1 – 13.5 ms`** (medyan `10.8 – 13.5 ms`, tepe `28.1 – 44.7 ms`).
+- **Uçtan Uca FPS (`fps`):** Kamera okuma + önişleme + CNN çıkarımı + PD kontrol + seri haberleşme dahil oturum ortalamaları **`21.0 – 28.4 FPS`**.
+- **Öne Çıkan Uzun Pist Sürüşleri (`telemetry.csv` analizi):**
+
+| Oturum | Kare | Süre | Ort. `infer_ms` | Ort. `FPS` | Yön Dağılımı (`SOL / DUZ / SAG`) | Yön Değişimi | `mean \|error\|` | PWM Aralığı (`L / R`) | Ort. `\|ΔL\| / \|ΔR\|` |
+|---|---:|---:|---:|---:|---|---:|---:|---|---:|
+| `jetson_auto_20261130_174427` | 3.406 | 137.6 s | 12.3 ms | 25.2 | `1481 / 628 / 1297` | `1.55 / s` | `0.122` | `[40,85] / [32,85]` | `0.96 / 0.70` |
+| `jetson_auto_20261130_175442` | 1.954 | 83.7 s | 12.8 ms | 23.9 | `583 / 481 / 890` | `1.71 / s` | `0.100` | `[0,145] / [0,145]` | — |
+| `jetson_auto_20261130_193452` | 3.105 | 134.4 s | 12.9 ms | 23.6 | `1543 / 574 / 988` | `2.11 / s` | `0.143` | `[-30,125] / [-30,125]` | `5.51 / 4.41` |
+| `jetson_auto_20261130_193917` | 944 | 40.0 s | 12.9 ms | 24.1 | `363 / 121 / 460` | `1.55 / s` | `0.124` | `[-20,110] / [-20,110]` | — |
+| `jetson_auto_20261130_200123` (EMA+PD) | 2.266 | 99.1 s | 12.8 ms | 23.5 | `1430 / 493 / 343` | **`1.57 / s`** | `0.145` | **`[0,112] / [0,112]`** | **`3.71 / 3.38`** |
+
+- **Kontrol Optimizasyonu Bulgusu (`193452` vs `200123`):** EMA (`alpha=0.45`) + PD (`kp=3.5, kd=1.2`) + `base_pwm=62`, `min_inner_pwm=0` güncellemesi sonrası (`200123`), önceki agresif/ters PWM'li sürüşe (`193452`) kıyasla yön değişim salınımı **`2.11/s` → `1.57/s` (%25.6 azalma)**, kareler arası ortalama PWM sıçraması ise sol motorda **`5.51` → `3.71` (%32.7 azalma)**, sağ motorda **`4.41` → `3.38` (%23.4 azalma)** seviyesine düşmüştür. Ayrıca `min_inner_pwm=0` ile karton pisti kaydıran ters yönlü (`-30`) iç tekerlek frenlemesi tamamen ortadan kaldırılmıştır.
