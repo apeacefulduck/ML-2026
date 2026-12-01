@@ -32,8 +32,14 @@ class LaneTargetDataset(Dataset):
         with csv_path.open("r", newline="", encoding="utf-8") as f:
             self.rows: List[Dict[str, str]] = list(csv.DictReader(f))
 
-        self._samples: List[Tuple[np.ndarray, float, float, Dict[str, object]]] = []
+        self._samples: List[Tuple[np.ndarray, float, float, float, Dict[str, object]]] = []
         for row in self.rows:
+            status = row.get("status", "ok")
+            if status == "skip":
+                raise ValueError(f"'skip' durumu egitim setinde bulunamaz: {row['image_path']}")
+            if status not in ("ok", "no_target"):
+                raise ValueError(f"Gecersiz etiket durumu '{status}': {row['image_path']}")
+
             bgr = cv2.imread(row["image_path"])
             if bgr is None:
                 raise FileNotFoundError(f"Goruntu okunamadi: {row['image_path']}")
@@ -43,22 +49,31 @@ class LaneTargetDataset(Dataset):
             if crop_top_px > 0:
                 bgr = bgr[crop_top_px:, :]
 
-            x_px = float(row["x"])
-            y_px = float(row["y"])
-            x_norm = float(np.clip(x_px / float(orig_w), 0.0, 1.0))
-            y_norm = float(np.clip((y_px - crop_top_px) / float(orig_h - crop_top_px), 0.0, 1.0))
+            if status == "ok":
+                x_px = float(row["x"])
+                y_px = float(row["y"])
+                x_norm = float(np.clip(x_px / float(orig_w), 0.0, 1.0))
+                y_norm = float(np.clip((y_px - crop_top_px) / float(orig_h - crop_top_px), 0.0, 1.0))
+                is_valid = 1.0
+            else:
+                x_px = -1.0
+                y_px = -1.0
+                x_norm = 0.5
+                y_norm = 0.5
+                is_valid = 0.0
 
             rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             resized = cv2.resize(rgb, (self.img_width, self.img_height), interpolation=cv2.INTER_AREA)
             meta: Dict[str, object] = {
                 "image_path": row["image_path"],
                 "session_id": row["session_id"],
+                "status": status,
                 "orig_x": x_px,
                 "orig_y": y_px,
                 "orig_w": orig_w,
                 "orig_h": orig_h,
             }
-            self._samples.append((resized, x_norm, y_norm, meta))
+            self._samples.append((resized, x_norm, y_norm, is_valid, meta))
 
     def __len__(self) -> int:
         return len(self._samples)
@@ -126,10 +141,12 @@ class LaneTargetDataset(Dataset):
         return img, x_norm, y_norm
 
     def __getitem__(self, idx: int) -> Tuple[torch.Tensor, torch.Tensor, Dict[str, object]]:
-        img, x_norm, y_norm, meta = self._samples[idx]
+        img, x_norm, y_norm, is_valid, meta = self._samples[idx]
         if self.augment:
-            img, x_norm, y_norm = self._apply_augmentations(img.copy(), x_norm, y_norm)
+            img, aug_x, aug_y = self._apply_augmentations(img.copy(), x_norm, y_norm)
+            if is_valid > 0.5:
+                x_norm, y_norm = aug_x, aug_y
 
         tensor = torch.from_numpy(img).permute(2, 0, 1).float() / 255.0
-        target = torch.tensor([x_norm, y_norm], dtype=torch.float32)
+        target = torch.tensor([x_norm, y_norm, is_valid], dtype=torch.float32)
         return tensor, target, meta

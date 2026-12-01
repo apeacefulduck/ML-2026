@@ -658,3 +658,20 @@ Bu bağlantıların içeriği bu derleme kapsamında yeniden araştırılmadı; 
 ## 19. Agent'a doğrudan talimat (kısa başlangıç promptu)
 
 > Bu dosyayı projenin ana bağlamı olarak kullan. Mevcut kod ve fiziksel bağlantılardan doğrulanabilir bilgileri çıkararak yalnızca istenen aşamada ilerle. Projeyi hazır ağırlıklı model veya fine-tuning ile değiştirme; şerit için iki koordinatlı hedef regresyonu, iki sınıflı tabela için sınıf + bounding box algılama ve ESP32 üzerinde bağımsız kural tabanlı engel güvenliğini koru. Güncel sensör VL53L0X, ilk formdaki sensör HC-SR04'tür; farkı saklama. ESP32 manuel sürüş, L298N yön tersliği, MP1584 besleme sorunu ve sensör geçersiz ölçümleri güncel donanım başlıklarıdır. Şerit veri toplama demo araçla başlamış olup elle viraj yönlendirme ve kamera geometrisi kontrolü gerekiyor. Kaynak kodu görmeden pin, seri protokol, dosya yolu, model eğitimi veya başarı sonucu uydurma. Önce mevcut çalışan sürümü koru, sonra değişiklikleri küçük adımlarla yap, test yöntemini ve ölçülen sonucu açıkla. Kullanıcı henüz Jetson ile fiziksel sürüş aşamasına geçilmesini istemiyorsa ESP32 manuel test sınırında kal. Eğitim ve akademik rapor için gerçek ölçümleri, split'leri, model konfigürasyonlarını ve başarısızlıkları kayıt altına al. Bir öneri ile kesinleşmiş kararı birbirine karıştırma. Yeni kararları bu belgeye tarih ve gerekçesiyle ekle.
+
+---
+
+## 20. 1 Aralık 2026 Güncellemesi — 3 Durumlu Etiketleme, Güvenli Başlatma ve Analiz Kayıt Paketi
+
+- **[KESİN] ESP32 Protokolü Korunur:** `test.jetson.ino` değiştirilmez; Python tarafı mevcut `M,<sol>,<sag>` ve `X` seri komutlarını kullanır.
+- **[KESİN] 3 Durumlu Şerit Etiketi (`ok` / `no_target` / `skip`):**
+  - `ok`: Koordinat `(x, y)` + hedef geçerliliği (`1.0`) eğitimi.
+  - `no_target`: Yalnız geçerlilik (`0.0`) eğitimi; koordinat loss'u uygulanmaz (`ml/lane/train.py`).
+  - `skip`: Bozuk/kararsız kayıt; eğitim ve split dışında tutulur. Eski `skip` kareleri **kesinlikle** otomatik `no_target`'a dönüştürülmez (`ml/lane/split.py`).
+- **[KESİN] Güvenli Sürüş Başlatma ve Hedef Kaybı Davranışı (`runtime/jetson/lane_autonomous.py`):**
+  - Uygulama açılışında motorlar durmuş (`paused=True`) başlar; kamera ve model hazır olmadan `START` etkinleşmez.
+  - `STOP` anında `X` gönderir; kamera ve kayıt çalışmaya devam edebilir.
+  - 3 çıkışlı (`predict_validity=True`) modelde hedef kaybı eşiği aşılırsa kilitli duruş (`HEDEF_KAYBI`) uygulanır; otomatik geri gitmez, tekrar `START` bekler. 2 çıkışlı modelde geçerlilik özelliği varmış gibi gösterilmez.
+- **[AÇIK] Doğrulanması Gereken Jetson Maddeleri:**
+  - Jetson üzerinde gerçek encoder codec desteği (`mp4v` / `MJPG` / `XVID`), kayıt açık vs kapalı kontrol döngüsü FPS/gecikme karşılaştırması ve kameradan motora uçtan uca toplam gecikme (henüz ölçülmedi).
+  - İlk 30–50 pilot etiket diğer sohbette incelenip onaylanmadan tüm pilot etiketleme veya eğitim başlatılmayacaktır.

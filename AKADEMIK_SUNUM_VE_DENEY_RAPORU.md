@@ -199,3 +199,51 @@ Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 o
 | `jetson_auto_20261130_200123` (EMA+PD) | 2.266 | 99.1 s | 12.8 ms | 23.5 | `1430 / 493 / 343` | **`1.57 / s`** | `0.145` | **`[0,112] / [0,112]`** | **`3.71 / 3.38`** |
 
 - **Kontrol Optimizasyonu Bulgusu (`193452` vs `200123`):** EMA (`alpha=0.45`) + PD (`kp=3.5, kd=1.2`) + `base_pwm=62`, `min_inner_pwm=0` güncellemesi sonrası (`200123`), önceki agresif/ters PWM'li sürüşe (`193452`) kıyasla yön değişim salınımı **`2.11/s` → `1.57/s` (%25.6 azalma)**, kareler arası ortalama PWM sıçraması ise sol motorda **`5.51` → `3.71` (%32.7 azalma)**, sağ motorda **`4.41` → `3.38` (%23.4 azalma)** seviyesine düşmüştür. Ayrıca `min_inner_pwm=0` ile karton pisti kaydıran ters yönlü (`-30`) iç tekerlek frenlemesi tamamen ortadan kaldırılmıştır.
+
+---
+
+## 6. Deney 6 Sonrası Gerçek Pist Doğrulaması, Etiket Analizi ve Yeniden Eğitim Kararı (1 Aralık 2026)
+
+- **Gözlemlenen Pist Davranışı:** Deney 6 modeli (`lane_exp6_manual_224x128_best.pt`) çevrimdışı test setinde `euclid_median=56.51 px` değerine ulaşmasına rağmen gerçek karton pistte **virajları dönememekte, virajlarda dışarı taşmakta ve şerit kenarında kararsızlaşmaktadır**.
+- **Veri Seti ve Etiket Denetimi (`data/lane/annotations/etiketler.csv`, `31` oturum / `2.410` kare):**
+  1. **Aşırı `skip` Oranı (%50.3):** Toplam `2.410` karenin `1.213` tanesi `skip` edilmiştir. Özellikle gerçek RC araçla çekilen kritik viraj oturumlarında eleme oranı çok yüksektir: `virajgercek` (`%72.8 skip`), `virajici2` (`%60.3 skip`), `viraj1` (`%59.8 skip`), `viraj1gece` (`%58.2 skip`). Bu nedenle model, viraj kenarına yaklaşılan veya tek şerit çizgisinin kaldığı "toparlama (recovery)" karelerini eğitimde görememiş ve gerçek sürüşte dağılım dışı (Out-of-Distribution) durumlarda başarısız olmuştur.
+  2. **Sol / Sağ Dengesizliği (`x` dağılımı):** `1.197` adet `ok` karenin `678`'i sola (`x < 560 px`, %56.6), `217`'si merkeze (`560–720 px`, %18.1), `302`'si sağa (`x > 720 px`, %25.2) işaretlidir (`x` ortalaması `505.0 px`, `1280 px` merkezin solundadır).
+  3. **`y` (Bakış Mesafesi) Tutarsızlığı:** `ok` karelerde `y` koordinatı `181` ile `713 px` arasında yayılmıştır (ortalama `447.9 px`, standart sapma `79.0 px`). Kontrolcü (`lane_autonomous.py`) dönüş kararında yalnızca `x` koordinatını kullandığından, aynı virajda farklı derinliklere (`y`) tıklanması modele çelişkili dönüş hedefleri vermiştir.
+  4. **Araç / Kamera Geometrisi Karışması:** İlk oturumlar (demo araç) ile gerçek RC araç oturumları (`viraj1`, `viraj1gece`, `virajgercek`, `virajici2`) aynı eğitim havuzunda birleştirilmiştir; ayrıca `karsivirajorta` oturumu `24/24` (%100) `skip` durumundadır.
+  5. **Çevrimdışı Metrik vs. Kapalı Döngü (Closed-Loop) Farkı:** Tek karelik piksel MAE/Öklid hatasının düşük olması, gerçek zamanda birbirini besleyen direksiyon hatalarına (covariate shift) karşı dayanıklılığı garanti etmemektedir.
+- **Alınan Karar (Yeni Eğitim Yol Haritası):**
+  1. Mevcut ham oturumlardan `data/lane/pilot_v2/raw` altında **`477` karelik (`9` oturum)** dengeli bir pilot set oluşturuldu. İlk 30–50 etiket diğer sohbette incelenip onaylanmadan tüm veri etiketlemesi veya eğitim başlatılmayacaktır.
+  2. Etiketleme ve ML hattı (`tools/labeling/lane_labeler.py`, `ml/lane/split.py`, `dataset.py`, `model.py`, `train.py`) 3 durumu (`ok`, `no_target`, `skip`) destekleyecek şekilde güncellendi: `ok` karelerde koordinat + geçerlilik, `no_target` karelerde yalnızca geçerlilik (`BCEWithLogitsLoss`, koordinat loss'u maskeli), `skip` ise tamamen eğitim dışı bırakılır; eski `skip` kareleri otomatik `no_target`'a dönüştürülmez.
+  3. ESP32-S3 firmware'i (`test.jetson.ino`) ve seri protokolü (`M,<sol>,<sag>`, `X`) değiştirilmeden korundu.
+  4. `runtime/jetson/lane_autonomous.py` içine başlangıçta durmuş açılan, kamera+model hazır olmadan `START`'ı etkinleştirmeyen, `MUDAHALE (M)` işaretli masaüstü paneli ile ayrı iş parçacığında sınırlı kuyruklu video kaydı (`overlay.mp4`, `telemetry.csv`, SHA-256 hash'li `session.json`) eklendi.
+  5. **Ön Doğrulama (Windows sentetik testler):** Tüm Python dosyalarında `py_compile` geçti; `verify_pipeline.py` ile 2 çıkışlı `lane_exp6_manual_224x128_best.pt` yüklemesi (`has_validity_head=False`), 3 çıkışlı maskeli loss döngüsü ve `BoundedVideoRecorder` (`mp4v`, `15` kare, `0.6 s`) geri okuma testi doğrulandı. Jetson üzerinde gerçek encoder/FPS karşılaştırması ve kameradan motora toplam gecikme henüz ölçülmemiştir (`not_measured`).
+
+### Deney 7 — Pilot v2 (3 Çıkışlı `ok / no_target / skip`, `378` Kullanılabilir Kare, `224×128`, `80 epoch`) (1 Aralık 2026)
+- **Veri Seti & Oturum Bazlı Bölme (`data/lane/pilot_v2/splits/`, `seed=42`):**
+  - `477` pilot kareden `99` `skip` eğitim dışında bırakıldı; toplam **`378` kullanılabilir kare** (`315 ok`, `63 no_target`):
+  - **Train (`6` oturum, `262` kare — `%69.31`):** `209 ok`, `53 no_target` (`dusuk_isik_ortadan`, `karsiortadan`, `karsisagdan`, `ortaviraj2`, `viraj1gece`, `virajici2`).
+  - **Val (`1` oturum, `56` kare — `%14.81`):** `49 ok`, `7 no_target` (`viraj1`).
+  - **Test (`2` oturum, `60` kare — `%15.87`):** `57 ok`, `3 no_target` (`karsisoldan`, `karsivirajsol`).
+- **Mimari & Loss (`predict_validity=True`):** `LaneCNN` (`175,535` parametre); `ok` karelerde `SmoothL1Loss(beta=0.05)` + `BCEWithLogitsLoss`, `no_target` karelerde yalnızca `0.25 × BCEWithLogitsLoss` (koordinat loss'u maskeli).
+- **En iyi doğrulama (Val):** Epoch `50` — `best_val_loss = 0.047455` (`test_loss = 0.072419`).
+- **Bağımsız Test Seti Metrikleri (`60` kare, `1280×720`):**
+  - **Koordinat (`57 ok` kare):** `x` MAE: **`115.80` px** | `y` MAE: **`21.64` px** | 2D Öklid Ort.: **`123.00` px** | Medyan: **`95.14` px** | P90: **`260.56` px** | RMSE: **`164.66` px**.
+  - **Oturum Bazlı:** `karsisoldan` (`27 ok`, `3 no_target`): ort. **`86.40` px**, medyan **`45.92` px** | `karsivirajsol` (`30 ok`): ort. **`155.94` px**, medyan **`121.67` px**.
+  - **Hedef Geçerliliği (`60` kare, eşik `0.50`):** `validity_acc = 0.9500`, `validity_tpr = 0.9649`, `validity_tnr = 0.6667` (`3` adet `no_target` kareden `2`'si doğru reddedildi).
+- **`karsisoldan` 27–32 Kareleri (Bağımsız Test İncelemesi):** `frame_000027..32` karelerinin tamamı `ok` etiketlidir; `GT: (885,429) → (885,429) → (885,429) → (353,431) → (368,434) → (256,435)` iken model tahminleri `(1047.0,442.9) → (798.2,422.2) → (628.6,415.8) → (595.4,431.6) → (517.4,432.5) → (373.7,430.7)` ve geçerlilik skorları `0.9838–0.9991` olarak ölçülmüştür.
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_pilot_v2_3out_224x128_best.pt`, `experiments/lane_pilot_v2_3out_224x128/metrics.json`, `loss_curve.png`, `test_overlays/`.
+
+### Deney 8 — Yeniden Etiketlenen v2 Seti (Kısmi Tamamlanan `1.997` Kare, `GTX 1650 CUDA`, `224×128`, `80 epoch`) (1 Aralık 2026)
+- **Veri Seti & Oturum Bazlı Bölme (`data/lane/annotations/etiketler_v2.csv` → `data/lane/splits_v2/`, `seed=42`):**
+  - İşaretlenen `1.997` kareden `769` `skip` eğitim dışında bırakıldı; toplam **`1.228` kullanılabilir kare** (`1.065 ok`, `163 no_target`, `y` aralığı `418..698 px`, `std=42.9 px`):
+  - **Train (`14` oturum, `812` kare — `%66.12`):** `678 ok`, `134 no_target` (`viraj1`, `viraj1gece`, `virajgercek` dahil).
+  - **Val (`8` oturum, `202` kare — `%16.45`):** `193 ok`, `9 no_target`.
+  - **Test (`7` oturum, `214` kare — `%17.43`):** `194 ok`, `20 no_target` (`virajici2`, `karsivirajsol`, `ortaviraj2` dahil).
+- **Eğitim Ortamı & Ayarlar:** `cuda (NVIDIA GeForce GTX 1650)`, `batch_size=32`, `epochs=80`, `predict_validity=True` (`175,535` parametre).
+- **En iyi doğrulama (Val):** Epoch `34` — `best_val_loss = 0.039774` (`test_loss = 0.083963`).
+- **Bağımsız Test Seti Metrikleri (`214` kare, `1280×720`):**
+  - **Koordinat (`194 ok` kare):** `x` MAE: **`111.14` px** | `y` MAE: **`31.30` px** | 2D Öklid Ort.: **`121.00` px** | Medyan: **`78.24` px** | P90: **`266.93` px** | RMSE: **`164.49` px**.
+  - **Oturum Bazlı:** `011441` medyan **`67.76` px**, `sagdan` medyan **`68.03` px**, `012040` medyan **`76.05` px**, `ortaviraj2` medyan **`77.26` px**, `karsivirajsol` medyan **`79.18` px**, `karsivirajorta` medyan **`111.53` px**, `virajici2` (`50 ok`, `20 no_target`) medyan **`151.24` px**.
+  - **Hedef Geçerliliği (`214` kare, eşik `0.50`):** `validity_acc = 0.9673`, `validity_tpr = 1.0000` (`194/194`), `validity_tnr = 0.6500` (`13/20`).
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_v2_3out_224x128_best.pt`, `experiments/lane_v2_3out_224x128/metrics.json`, `loss_curve.png`, `test_overlays/`.
+

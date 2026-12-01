@@ -17,12 +17,18 @@ from typing import Dict, List, Tuple
 CSV_FIELDS = ["image_path", "session_id", "x", "y", "width", "height", "status"]
 
 
-def load_ok_rows_by_session(csv_path: Path) -> Dict[str, List[dict]]:
-    """Load valid ('ok') annotation rows grouped by session_id."""
+VALID_STATUSES = {"ok", "no_target"}
+
+
+def load_usable_rows_by_session(csv_path: Path) -> Dict[str, List[dict]]:
+    """Load usable ('ok' and 'no_target') annotation rows grouped by session_id.
+
+    Rows marked 'skip' are excluded and never auto-converted to 'no_target'.
+    """
     grouped: Dict[str, List[dict]] = defaultdict(list)
     with csv_path.open("r", newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            if row["status"] == "ok":
+            if row["status"] in VALID_STATUSES:
                 grouped[row["session_id"]].append(row)
     return dict(grouped)
 
@@ -91,7 +97,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    grouped = load_ok_rows_by_session(args.input_csv)
+    grouped = load_usable_rows_by_session(args.input_csv)
     if len(grouped) < 3:
         raise ValueError(f"En az 3 oturum gerekli, bulunan: {len(grouped)}")
 
@@ -101,13 +107,30 @@ def main() -> None:
     n_test = write_split_csv(args.out_dir / "test.csv", test_s, grouped)
     total = n_train + n_val + n_test
 
+    def split_info(sess_list: List[str], n_samples: int) -> dict:
+        n_ok = sum(1 for s in sess_list for r in grouped[s] if r["status"] == "ok")
+        n_nt = sum(1 for s in sess_list for r in grouped[s] if r["status"] == "no_target")
+        return {
+            "sessions": sess_list,
+            "session_count": len(sess_list),
+            "samples": n_samples,
+            "ok": n_ok,
+            "no_target": n_nt,
+            "ratio": round(n_samples / total, 4),
+        }
+
+    total_ok = sum(1 for sess in (train_s + val_s + test_s) for r in grouped[sess] if r["status"] == "ok")
+    total_no_target = sum(1 for sess in (train_s + val_s + test_s) for r in grouped[sess] if r["status"] == "no_target")
+
     summary = {
         "seed": args.seed,
-        "total_ok": total,
+        "total_samples": total,
+        "total_ok": total_ok,
+        "total_no_target": total_no_target,
         "splits": {
-            "train": {"sessions": train_s, "session_count": len(train_s), "samples": n_train, "ratio": round(n_train / total, 4)},
-            "val": {"sessions": val_s, "session_count": len(val_s), "samples": n_val, "ratio": round(n_val / total, 4)},
-            "test": {"sessions": test_s, "session_count": len(test_s), "samples": n_test, "ratio": round(n_test / total, 4)},
+            "train": split_info(train_s, n_train),
+            "val": split_info(val_s, n_val),
+            "test": split_info(test_s, n_test),
         },
     }
     (args.out_dir / "split_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")

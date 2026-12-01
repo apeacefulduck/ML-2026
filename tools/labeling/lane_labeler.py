@@ -2,7 +2,7 @@
 
 Saves annotations to CSV with columns:
     image_path,session_id,x,y,width,height,status
-where status is 'ok' or 'skip'.
+where status is 'ok' (valid target), 'no_target' (road/lane not visible), or 'skip' (corrupt/unusable).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class Annotation:
     y: int
     width: int
     height: int
-    status: str  # "ok" or "skip"
+    status: str  # "ok", "no_target", or "skip"
 
 
 def discover_images(raw_dir: Path, project_root: Path) -> List[SampleItem]:
@@ -125,14 +125,17 @@ def draw_overlay(
         cv2.line(canvas, (w // 2, 0), (w // 2, h), (90, 90, 90), 1)
         for frac in (0.5, 0.6, 0.7):
             y_line = int(h * frac)
-            cv2.line(canvas, (0, y_line), (w, y_line), (90, 90, 90), 1)
+            is_primary = frac == 0.6
+            line_color = (0, 210, 210) if is_primary else (90, 90, 90)
+            cv2.line(canvas, (0, y_line), (w, y_line), line_color, 2 if is_primary else 1)
+            label = f"y={int(frac * 100)}% (onerilen bant)" if is_primary else f"y={int(frac * 100)}%"
             cv2.putText(
                 canvas,
-                f"y={int(frac * 100)}%",
+                label,
                 (10, y_line - 6),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.5,
-                (150, 150, 150),
+                line_color if is_primary else (150, 150, 150),
                 1,
             )
 
@@ -140,13 +143,23 @@ def draw_overlay(
         if existing.status == "ok":
             cv2.circle(canvas, (existing.x, existing.y), 9, (0, 255, 0), 2)
             cv2.circle(canvas, (existing.x, existing.y), 3, (0, 255, 0), -1)
+        elif existing.status == "no_target":
+            cv2.putText(
+                canvas,
+                "HEDEF YOK (NO_TARGET)",
+                (w // 2 - 200, h // 2),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                1.1,
+                (0, 80, 255),
+                3,
+            )
         elif existing.status == "skip":
             cv2.putText(
                 canvas,
-                "SKIPPED",
-                (w // 2 - 90, h // 2),
+                "KULLANIM DISI (SKIP)",
+                (w // 2 - 190, h // 2),
                 cv2.FONT_HERSHEY_SIMPLEX,
-                1.2,
+                1.1,
                 (0, 140, 255),
                 3,
             )
@@ -158,7 +171,7 @@ def draw_overlay(
 
     cv2.rectangle(canvas, (0, 0), (w, 64), (20, 20, 20), -1)
     header = f"[{index + 1}/{total}] Tamamlanan: {labeled_count}/{total} | {item.session_id} / {item.abs_path.name}"
-    controls = "Sol Tik: Kaydet+Ileri | S: Skip | Z: Onceki | D: Sonraki | N: Etiketsize Git | G: Rehber | Q/ESC: Cikis"
+    controls = "Sol Tik: Hedef (x,y) | K: Yol/Hedef Yok | S: Bozuk/Skip | Z: Onceki | D: Sonraki | N: Etiketsize Git | G: Rehber | Q: Cikis"
     cv2.putText(canvas, header, (12, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.62, (255, 255, 255), 2)
     cv2.putText(canvas, controls, (12, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (180, 220, 255), 1)
 
@@ -267,6 +280,20 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool, session_filters
                 cv2.destroyAllWindows()
                 print(f"Kaydedildi ve cikildi. Toplam kayit: {len(records)}/{len(samples)} -> {csv_path}")
                 return
+            if key in (ord("k"), ord("K")):
+                was_existing = item.rel_path in records
+                records[item.rel_path] = Annotation(
+                    image_path=item.rel_path,
+                    session_id=item.session_id,
+                    x=-1,
+                    y=-1,
+                    width=w,
+                    height=h,
+                    status="no_target",
+                )
+                save_annotations(csv_path, records, all_samples)
+                idx = idx + 1 if (review_all or was_existing) else next_unlabeled_index(samples, records, idx + 1)
+                break
             if key in (ord("s"), ord("S")):
                 was_existing = item.rel_path in records
                 records[item.rel_path] = Annotation(

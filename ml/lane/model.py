@@ -7,10 +7,12 @@ import torch.nn as nn
 
 
 class LaneCNN(nn.Module):
-    """Lightweight from-scratch CNN predicting normalized (x, y) target coordinates."""
+    """Lightweight from-scratch CNN predicting normalized (x, y) and optional validity logit."""
 
-    def __init__(self, dropout: float = 0.2) -> None:
+    def __init__(self, dropout: float = 0.2, predict_validity: bool = False) -> None:
         super().__init__()
+        self.predict_validity = predict_validity
+        out_dim = 3 if predict_validity else 2
         self.features = nn.Sequential(
             nn.Conv2d(3, 24, kernel_size=3, padding=1),
             nn.BatchNorm2d(24),
@@ -34,7 +36,7 @@ class LaneCNN(nn.Module):
             nn.Linear(64 * 3 * 5, 128),
             nn.ReLU(inplace=True),
             nn.Dropout(dropout),
-            nn.Linear(128, 2),
+            nn.Linear(128, out_dim),
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
