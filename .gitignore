@@ -8,8 +8,12 @@ __pycache__/
 data/*/raw/
 data/*/raw_videos/
 data/*/zips/
+data/**/raw/
+data/**/raw_videos/
+data/**/zips/
 *.zip
 *.avi
+*.mp4
 
 # Model checkpoints & temporary files
 checkpoints/

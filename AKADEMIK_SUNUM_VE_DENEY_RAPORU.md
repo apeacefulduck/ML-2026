@@ -247,3 +247,20 @@ Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 o
   - **Hedef Geçerliliği (`214` kare, eşik `0.50`):** `validity_acc = 0.9673`, `validity_tpr = 1.0000` (`194/194`), `validity_tnr = 0.6500` (`13/20`).
 - **Checkpoint & Kayıtlar:** `checkpoints/lane_v2_3out_224x128_best.pt`, `experiments/lane_v2_3out_224x128/metrics.json`, `loss_curve.png`, `test_overlays/`.
 
+---
+
+## 7. Donanım / Test Ortamı Revizyonu — `track_v2` Pist Geometrisi ve Altyapı Hazırlığı (1 Aralık 2026)
+
+- **Kullanıcı Gözlemi (Doğrulanmış Kontrollü Oran Değildir):**
+  - Önceki modellerde bazı virajlar alınabilirken diğerlerinde dışarı taşma veya hedef kaybı yaşanmıştır.
+  - Pilotun hedef geçerliliği çıkışı bazı hedef kayıplarında durmayı sağlamış; kenardan yolu ortalama ve kalkış davranışı önceki modele göre daha tutarlı bulunmuştur (müdahaleler her zaman işaretlenmemiştir).
+- **Log Bulgusu (`jetson_auto_20261201_054747`, ~39.86–40.11 s):**
+  - Önceki sürüş logunda geçerlilik skoru eşik altına düştüğünde, ardışık geçersiz kare sayacı dolana kadar anlamsız koordinatların PWM üretiminde kullanılabildiği görülmüştür.
+- **Ortam Revizyonu (`track_v2`):**
+  - Fiziksel pistteki köşeli dönüşler daha geniş ve yuvarlatılmış virajlarla değiştirilmiş ve yeni pist `track_v2` olarak adlandırılmıştır.
+  - Pist değişikliği ile model değişikliğinin etkilerini ayırmak için eski veri/etiket/split/checkpoint'ler korunmuş; `data/lane/track_v2/` altında ayrı klasör yapısı, oturum metadata'sı (`track_version`, `lighting`, `direction`, `camera_mount`, `source`) ve `--aug-profile` seçeneği (`none` / `basic` / `heavy`) hazırlanmıştır.
+- **Doğrulanan Sentetik Yazılım Testleri vs. Fiziksel Durum:**
+  - *Sentetik doğrulama (Windows):* `LaneControlTracker` ile geçersiz karede anında `X` gönderimi, EMA/türev geçmişinin kirletilmemesi, `HEDEF_KAYBI` kilidi ve `START` sonrası temiz başlangıç; ayrıca `LaneTargetDataset` augmentation profilleri ve CLI arayüzleri sentetik testlerle doğrulanmıştır.
+  - *Fiziksel doğrulama (açık):* `track_v2` üzerinde henüz fiziksel araç sürüşü, yeni veri toplama, etiketleme ve model eğitimi yapılmamıştır.
+
+

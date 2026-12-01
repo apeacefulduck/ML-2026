@@ -23,11 +23,15 @@ class LaneTargetDataset(Dataset):
         img_height: int = 90,
         crop_top_frac: float = 0.15,
         augment: bool = False,
+        aug_profile: str = "basic",
     ) -> None:
         self.img_width = img_width
         self.img_height = img_height
         self.crop_top_frac = crop_top_frac
         self.augment = augment
+        if aug_profile not in ("none", "basic", "heavy"):
+            raise ValueError(f"Gecersiz aug_profile: {aug_profile}")
+        self.aug_profile = aug_profile
 
         with csv_path.open("r", newline="", encoding="utf-8") as f:
             self.rows: List[Dict[str, str]] = list(csv.DictReader(f))
@@ -81,14 +85,17 @@ class LaneTargetDataset(Dataset):
     def _apply_augmentations(
         self, img: np.ndarray, x_norm: float, y_norm: float
     ) -> Tuple[np.ndarray, float, float]:
-        """Apply train-only geometric (flip, shift/rotate) and photometric (shadow, cutout, blur) augmentations."""
+        """Apply train-only augmentations according to aug_profile ('none', 'basic', 'heavy')."""
+        if self.aug_profile == "none":
+            return img, x_norm, y_norm
+
         h, w = img.shape[:2]
 
         if random.random() < 0.5:
             img = cv2.flip(img, 1)
             x_norm = 1.0 - x_norm
 
-        if random.random() < 0.65:
+        if self.aug_profile == "heavy" and random.random() < 0.65:
             angle = random.uniform(-8.0, 8.0)
             tx = random.uniform(-0.12, 0.12) * w
             ty = random.uniform(-0.04, 0.04) * h
@@ -110,11 +117,11 @@ class LaneTargetDataset(Dataset):
             y_norm = float(np.clip(new_y / h, 0.0, 1.0))
 
         if random.random() < 0.7:
-            alpha = random.uniform(0.75, 1.25)  # contrast
-            beta = random.uniform(-35.0, 35.0)  # brightness
+            alpha = random.uniform(0.75, 1.25) if self.aug_profile == "heavy" else random.uniform(0.85, 1.15)
+            beta = random.uniform(-35.0, 35.0) if self.aug_profile == "heavy" else random.uniform(-20.0, 20.0)
             img = np.clip(img.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
 
-        if random.random() < 0.35:
+        if self.aug_profile == "heavy" and random.random() < 0.35:
             x1 = random.randint(0, w - 1)
             x2 = random.randint(0, w - 1)
             poly = np.array([[x1, 0], [x2, h], [w, h], [w, 0]], dtype=np.int32)
@@ -127,7 +134,7 @@ class LaneTargetDataset(Dataset):
             img_f[mask == 1] *= shadow_factor
             img = np.clip(img_f, 0, 255).astype(np.uint8)
 
-        if random.random() < 0.30:
+        if self.aug_profile == "heavy" and random.random() < 0.30:
             cw = random.randint(max(4, int(w * 0.10)), max(6, int(w * 0.22)))
             ch = random.randint(max(4, int(h * 0.10)), max(6, int(h * 0.25)))
             cx = random.randint(0, max(0, w - cw))

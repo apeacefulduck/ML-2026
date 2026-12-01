@@ -95,6 +95,126 @@ def compute_differential_pwm(
     return outer_pwm, inner_pwm, "SAG", raw_error
 
 
+@dataclass
+class ControlStepResult:
+    """Output of a single control-loop step, separating calculated vs. planned/sent commands."""
+
+    target_valid: bool
+    validity_score: Optional[float]
+    paused: bool
+    stop_reason: Optional[str]
+    direction: str
+    error: float
+    calc_cmd: str
+    calc_sol: int
+    calc_sag: int
+    planned_cmd: str
+    planned_sol: int
+    planned_sag: int
+    immediate_stop: bool
+    x_smooth: Optional[float]
+
+
+@dataclass
+class LaneControlTracker:
+    """Stateful EMA + PD lane controller with safe invalid-target gating and HEDEF_KAYBI lock."""
+
+    x_smooth: Optional[float] = None
+    prev_x_smooth: Optional[float] = None
+    invalid_streak: int = 0
+
+    def step(
+        self,
+        *,
+        paused: bool,
+        prev_paused: bool,
+        x_raw: float,
+        validity_logit: Optional[float],
+        has_validity_head: bool,
+        validity_threshold: float,
+        loss_patience: int,
+        base_pwm: int,
+        kp: float,
+        kd: float,
+        ema_alpha: float,
+        deadband: float,
+        turn_boost: int,
+        min_inner_pwm: int,
+        mode: str,
+    ) -> ControlStepResult:
+        """Advance control state by one frame without leaking invalid targets into EMA/PD."""
+        just_resumed = (not paused) and prev_paused
+        if just_resumed:
+            self.x_smooth = None
+            self.prev_x_smooth = None
+            self.invalid_streak = 0
+
+        validity_score: Optional[float] = None
+        target_valid = True
+        stop_reason: Optional[str] = None
+
+        if has_validity_head and validity_logit is not None:
+            validity_score = float(1.0 / (1.0 + math.exp(-float(validity_logit))))
+            target_valid = validity_score >= validity_threshold
+
+        if paused:
+            self.invalid_streak = 0
+        elif not target_valid:
+            self.invalid_streak += 1
+            if self.invalid_streak >= max(1, loss_patience):
+                paused = True
+                stop_reason = "HEDEF_KAYBI"
+        else:
+            self.invalid_streak = 0
+
+        if target_valid:
+            if self.x_smooth is None:
+                self.x_smooth = x_raw
+                self.prev_x_smooth = x_raw
+            else:
+                self.prev_x_smooth = self.x_smooth
+                self.x_smooth = ema_alpha * x_raw + (1.0 - ema_alpha) * self.x_smooth
+            d_error = self.x_smooth - float(self.prev_x_smooth)
+            calc_sol, calc_sag, direction, error = compute_differential_pwm(
+                self.x_smooth, d_error, base_pwm, kp, kd, deadband, turn_boost, min_inner_pwm
+            )
+            calc_cmd = (
+                f"M,{calc_sol},{calc_sag}"
+                if mode == "pwm"
+                else {"DUZ": "W", "SOL": "A", "SAG": "D"}[direction]
+            )
+        else:
+            calc_sol, calc_sag, direction, error = 0, 0, "GECERSIZ", 0.0
+            calc_cmd = "NONE"
+
+        if paused or not target_valid:
+            planned_cmd = "X"
+            planned_sol, planned_sag = 0, 0
+        else:
+            planned_cmd = calc_cmd
+            planned_sol, planned_sag = calc_sol, calc_sag
+
+        just_stopped = paused and not prev_paused
+        immediate_stop = just_stopped or (not paused and not target_valid)
+
+        return ControlStepResult(
+            target_valid=target_valid,
+            validity_score=validity_score,
+            paused=paused,
+            stop_reason=stop_reason,
+            direction=direction,
+            error=error,
+            calc_cmd=calc_cmd,
+            calc_sol=calc_sol,
+            calc_sag=calc_sag,
+            planned_cmd=planned_cmd,
+            planned_sol=planned_sol,
+            planned_sag=planned_sag,
+            immediate_stop=immediate_stop,
+            x_smooth=self.x_smooth,
+        )
+
+
 def load_lane_model(ckpt_path: Path, force_cpu: bool) -> Tuple[LaneCNN, torch.device, int, int, float, bool]:
     """Load LaneCNN checkpoint, detecting 2-output vs 3-output (validity) architecture."""
     if not ckpt_path.exists():
@@ -487,6 +607,7 @@ def main() -> None:
     parser.add_argument("--rec-codec", type=str, default=None, help="Tercih edilen FourCC codec (orn. mp4v, MJPG).")
     parser.add_argument("--no-v4l2", action="store_true", help="V4L2 yerine varsayilan kamera backend.")
     parser.add_argument("--cpu", action="store_true", help="CUDA yerine CPU kullan.")
+    parser.add_argument("--track-version", type=str, default="track_v1", help="Pist surumu metadata etiketi (orn. track_v2).")
     args = parser.parse_args()
 
     ui_state = ControlUIState(paused=False if (args.no_gui and args.start_running) else True)
@@ -590,9 +711,7 @@ def main() -> None:
 
     prev_paused = ui_state.paused
     frame_id = 0
-    invalid_streak = 0
-    x_smooth: Optional[float] = None
-    prev_x_smooth: Optional[float] = None
+    tracker = LaneControlTracker()
     start_mono = time.perf_counter()
     prev_mono = start_mono
     last_send_mono = 0.0
@@ -619,57 +738,41 @@ def main() -> None:
 
             x_raw = float(np.clip(pred[0], 0.0, 1.0))
             y_raw = float(np.clip(pred[1], 0.0, 1.0))
+            validity_logit = float(pred[2]) if has_validity_head else None
 
-            validity_score: Optional[float] = None
-            target_valid = True
-            if has_validity_head:
-                validity_score = float(1.0 / (1.0 + math.exp(-float(pred[2]))))
-                target_valid = validity_score >= args.validity_threshold
-                if not target_valid:
-                    invalid_streak += 1
-                else:
-                    invalid_streak = 0
-                if not ui_state.paused and invalid_streak >= args.loss_patience:
-                    ui_state.paused = True
-                    ui_state.stop_reason = "HEDEF_KAYBI"
+            step_res = tracker.step(
+                paused=ui_state.paused,
+                prev_paused=prev_paused,
+                x_raw=x_raw,
+                validity_logit=validity_logit,
+                has_validity_head=has_validity_head,
+                validity_threshold=args.validity_threshold,
+                loss_patience=args.loss_patience,
+                base_pwm=args.base_pwm,
+                kp=args.kp,
+                kd=args.kd,
+                ema_alpha=args.ema_alpha,
+                deadband=args.deadband,
+                turn_boost=args.turn_boost,
+                min_inner_pwm=args.min_inner_pwm,
+                mode=args.mode,
+            )
+            ui_state.paused = step_res.paused
+            if step_res.stop_reason is not None:
+                ui_state.stop_reason = step_res.stop_reason
 
-            just_resumed = (not ui_state.paused) and prev_paused
-            if just_resumed:
-                x_smooth = None
-                prev_x_smooth = None
-                invalid_streak = 0 if target_valid else 1
-
-            if target_valid:
-                if x_smooth is None:
-                    x_smooth = x_raw
-                    prev_x_smooth = x_raw
-                else:
-                    prev_x_smooth = x_smooth
-                    x_smooth = args.ema_alpha * x_raw + (1.0 - args.ema_alpha) * x_smooth
-                d_error = x_smooth - float(prev_x_smooth)
-                calc_sol, calc_sag, direction, error = compute_differential_pwm(
-                    x_smooth, d_error, args.base_pwm, args.kp, args.kd, args.deadband, args.turn_boost, args.min_inner_pwm
-                )
-                calc_cmd = (
-                    f"M,{calc_sol},{calc_sag}"
-                    if args.mode == "pwm"
-                    else {"DUZ": "W", "SOL": "A", "SAG": "D"}[direction]
-                )
-            else:
-                calc_sol, calc_sag, direction, error = 0, 0, "GECERSIZ", 0.0
-                calc_cmd = "NONE"
-
-            if ui_state.paused or not target_valid:
-                planned_cmd = "X"
-                planned_sol, planned_sag = 0, 0
-            else:
-                planned_cmd = calc_cmd
-                planned_sol, planned_sag = calc_sol, calc_sag
+            validity_score = step_res.validity_score
+            target_valid = step_res.target_valid
+            x_smooth = step_res.x_smooth
+            calc_sol, calc_sag = step_res.calc_sol, step_res.calc_sag
+            direction, error = step_res.direction, step_res.error
+            calc_cmd = step_res.calc_cmd
+            planned_cmd = step_res.planned_cmd
+            planned_sol, planned_sag = step_res.planned_sol, step_res.planned_sag
 
             now_mono = time.perf_counter()
-            just_stopped = ui_state.paused and not prev_paused
             prev_paused = ui_state.paused
-            immediate_stop = just_stopped or (not ui_state.paused and not target_valid)
+            immediate_stop = step_res.immediate_stop
             tx_sent = False
             if ser is not None and (immediate_stop or (now_mono - last_send_mono >= send_interval)):
                 ser.write((planned_cmd + "\n").encode("ascii"))
@@ -792,6 +895,7 @@ def main() -> None:
         raw_final = raw_recorder.close() if raw_recorder is not None else None
         session_meta = {
             "session_id": stamp,
+            "track_version": args.track_version,
             "created_at": datetime.now().isoformat(),
             "software_git_rev": get_git_revision(),
             "checkpoint": {

@@ -259,16 +259,25 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--predict-validity", action="store_true", help="3. cikis olarak hedef gecerlilik skoru egit.")
     parser.add_argument("--validity-loss-weight", type=float, default=0.25, help="BCEWithLogitsLoss agirligi.")
+    parser.add_argument("--aug-profile", choices=["none", "basic", "heavy"], default="basic", help="Egitim veri artirma profili.")
     args = parser.parse_args()
 
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     device_label = f"{device} ({torch.cuda.get_device_name(0)})" if device.type == "cuda" else str(device)
     print(f"Kullanilan cihaz: {device_label}")
+    if device.type != "cuda":
+        print("[UYARI] CUDA bulunamadi; egitim CPU uzerinde calisacak.")
 
-    train_ds = LaneTargetDataset(args.splits_dir / "train.csv", args.img_width, args.img_height, args.crop_top_frac, augment=True)
-    val_ds = LaneTargetDataset(args.splits_dir / "val.csv", args.img_width, args.img_height, args.crop_top_frac, augment=False)
-    test_ds = LaneTargetDataset(args.splits_dir / "test.csv", args.img_width, args.img_height, args.crop_top_frac, augment=False)
+    train_ds = LaneTargetDataset(
+        args.splits_dir / "train.csv", args.img_width, args.img_height, args.crop_top_frac, augment=True, aug_profile=args.aug_profile
+    )
+    val_ds = LaneTargetDataset(
+        args.splits_dir / "val.csv", args.img_width, args.img_height, args.crop_top_frac, augment=False, aug_profile="none"
+    )
+    test_ds = LaneTargetDataset(
+        args.splits_dir / "test.csv", args.img_width, args.img_height, args.crop_top_frac, augment=False, aug_profile="none"
+    )
 
     pin_mem = device.type == "cuda"
     current_batch_size = args.batch_size
@@ -360,6 +369,7 @@ def main() -> None:
             "batch_size": args.batch_size,
             "lr": args.lr,
             "seed": args.seed,
+            "aug_profile": args.aug_profile,
             "loss": "SmoothL1Loss(beta=0.05)",
             "optimizer": "AdamW(weight_decay=1e-4)",
         },

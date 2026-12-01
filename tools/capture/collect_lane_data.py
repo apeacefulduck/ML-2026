@@ -1,5 +1,6 @@
 import argparse
 import csv
+import json
 import re
 import time
 from datetime import datetime
@@ -28,23 +29,33 @@ def ask_session_name(cli_name: str | None, image_root: Path, video_root: Path) -
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="Serit takibi veri toplama araci (Jetson / USB kamera).")
     parser.add_argument("--camera", type=int, default=0)
     parser.add_argument("--sample-fps", type=float, default=3)
     parser.add_argument("--duration", type=float, default=0)
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--name", type=str, default=None, help="Oturum adi (opsiyonel)")
+    parser.add_argument("--track-version", type=str, default="track_v2", help="Pist surumu (orn: track_v2)")
+    parser.add_argument("--raw-dir", type=Path, default=None, help="Ham goruntu ana klasoru (varsayilan: data/lane/<track_version>/raw)")
+    parser.add_argument("--video-dir", type=Path, default=None, help="Video kayit klasoru (varsayilan: data/lane/<track_version>/raw_videos)")
+    parser.add_argument("--metadata-dir", type=Path, default=None, help="Oturum metadata klasoru (varsayilan: data/lane/<track_version>/metadata)")
+    parser.add_argument("--lighting", type=str, default="belirtilmedi", help="Isik kosulu (orn: aydinlik, dusuk_isik)")
+    parser.add_argument("--direction", type=str, default="belirtilmedi", help="Surus yonu/senaryo (orn: duz, sol_viraj, sag_viraj, karisik)")
+    parser.add_argument("--camera-mount", type=str, default="arac_ustu_sabit", help="Kamera montaj bilgisi")
+    parser.add_argument("--source", type=str, default="jetson_usb_cam", help="Kayit kaynagi")
+    parser.add_argument("--no-v4l2", action="store_true", help="V4L2 yerine varsayilan kamera backend kullan")
     args = parser.parse_args()
 
     if args.sample_fps <= 0 or args.duration < 0:
         parser.error("Gecersiz FPS veya sure.")
 
-    # Projenin ana klasoru
-    root = Path(__file__).resolve().parent.parent
+    # Projenin ana klasoru (ML-2026)
+    root = Path(__file__).resolve().parent.parent.parent
 
-    images_root = root / "data/images"
-    video_dir = root / "data/raw_videos"
-    metadata_dir = root / "data/metadata"
+    lane_root = root / "data" / "lane" / args.track_version
+    images_root = args.raw_dir if args.raw_dir is not None else lane_root / "raw"
+    video_dir = args.video_dir if args.video_dir is not None else lane_root / "raw_videos"
+    metadata_dir = args.metadata_dir if args.metadata_dir is not None else lane_root / "metadata"
 
     session = ask_session_name(args.name, images_root, video_dir)
     image_dir = images_root / session
@@ -53,7 +64,8 @@ def main() -> None:
         folder.mkdir(parents=True, exist_ok=True)
 
     # Kamerayi baslat
-    cap = cv2.VideoCapture(args.camera, cv2.CAP_V4L2)
+    backend = cv2.CAP_ANY if args.no_v4l2 else cv2.CAP_V4L2
+    cap = cv2.VideoCapture(args.camera, backend)
 
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
@@ -164,8 +176,28 @@ def main() -> None:
             cv2.destroyAllWindows()
 
         total_time = time.monotonic() - start
+        session_meta = {
+            "track_version": args.track_version,
+            "session_id": session,
+            "created_at": datetime.now().isoformat(),
+            "lighting": args.lighting,
+            "direction": args.direction,
+            "camera_resolution": f"{width}x{height}",
+            "camera_mount": args.camera_mount,
+            "source": args.source,
+            "requested_fps": fps,
+            "sample_fps": args.sample_fps,
+            "duration_s": round(total_time, 2),
+            "total_video_frames": frame_count,
+            "saved_images": saved_count,
+            "video_path": str(video_path),
+            "images_dir": str(image_dir),
+        }
+        meta_json_path = metadata_dir / f"{session}.json"
+        meta_json_path.write_text(json.dumps(session_meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
         print("\n--- KAYIT OZETI ---")
+        print("Pist surumu:", args.track_version)
         print("Oturum:", session)
         print("Toplam sure:", round(total_time, 2), "s")
         print("Video kare sayisi:", frame_count)
@@ -173,6 +205,7 @@ def main() -> None:
         print("Ortalama isleme FPS:", round(frame_count / max(total_time, 0.001), 2))
         print("Video:", video_path)
         print("Fotograflar:", image_dir)
+        print("Metadata:", meta_json_path)
 
 
 if __name__ == "__main__":

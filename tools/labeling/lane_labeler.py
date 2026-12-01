@@ -326,16 +326,27 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool, session_filters
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Serit takibi (x, y) hedef nokta etiketleme araci.")
-    parser.add_argument("--raw-dir", type=Path, default=Path("data/lane/raw"), help="Ham goruntu klasoru.")
+    parser.add_argument("--track-version", type=str, default=None, help="Pist surumu (orn: track_v2).")
+    parser.add_argument("--raw-dir", type=Path, default=None, help="Ham goruntu klasoru.")
     parser.add_argument(
         "--output-csv",
         type=Path,
-        default=Path("data/lane/annotations/etiketler.csv"),
+        default=None,
         help="Cikti CSV dosyasi.",
     )
     parser.add_argument("--review", action="store_true", help="Tum goruntuleri bastan gozden gecir.")
     parser.add_argument("--session", nargs="+", default=None, help="Yalniz belirtilen oturum(lar)i ac.")
     args = parser.parse_args()
+
+    if args.raw_dir is None:
+        args.raw_dir = Path("data/lane") / args.track_version / "raw" if args.track_version else Path("data/lane/raw")
+    if args.output_csv is None:
+        args.output_csv = (
+            Path("data/lane") / args.track_version / "annotations" / "etiketler.csv"
+            if args.track_version
+            else Path("data/lane/annotations/etiketler.csv")
+        )
+
     run_labeler(args.raw_dir, args.output_csv, args.review, args.session)
 
 

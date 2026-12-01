@@ -675,3 +675,27 @@ Bu bağlantıların içeriği bu derleme kapsamında yeniden araştırılmadı; 
 - **[AÇIK] Doğrulanması Gereken Jetson Maddeleri:**
   - Jetson üzerinde gerçek encoder codec desteği (`mp4v` / `MJPG` / `XVID`), kayıt açık vs kapalı kontrol döngüsü FPS/gecikme karşılaştırması ve kameradan motora uçtan uca toplam gecikme (henüz ölçülmedi).
   - İlk 30–50 pilot etiket diğer sohbette incelenip onaylanmadan tüm pilot etiketleme veya eğitim başlatılmayacaktır.
+- **[KESİN] Jetson Çalışma Dizini ve Sanal Ortam Yolları (1 Aralık 2026 Doğrulaması):**
+  - Jetson GitHub deposu: `/home/apeacefulduck/ML-2026` (IP: `192.168.1.188`)
+  - Jetson Python `.venv` yolu (PyTorch kurulu): `/home/apeacefulduck/otonom-arac/.venv/bin/activate` (alternatif: `/home/apeacefulduck/otonom-rc/.venv/bin/activate`)
+  - Çalıştırma öncesi `cd ~/ML-2026 && source ~/otonom-arac/.venv/bin/activate && export PYTHONPATH=.` kullanılır.
+
+---
+
+## 21. 1 Aralık 2026 (Akşam) Güncellemesi — `track_v2` Pist Geometrisi Revizyonu
+
+- **[KESİN] Fiziksel Pist Revizyonu (`track_v2`):**
+  - Kullanıcı, önceki köşeli dönüşlerin yerine daha geniş ve yuvarlatılmış virajlara sahip yeni pist (`track_v2`) oluşturmuştur.
+  - Eski (`track_v1` / pilot) ham veriler, etiketler, split'ler, checkpoint'ler ve deney çıktıları **silinmez ve üzerine yazılmaz**; yeni pist verileri eski verilerle otomatik birleştirilmez.
+- **[KESİN] `track_v2` Dosya ve Çıktı Ayrımı:**
+  - Ham görüntüler: `data/lane/track_v2/raw/<session_id>/`
+  - Ham videolar: `data/lane/track_v2/raw_videos/<session_id>.avi`
+  - Oturum metadata'sı: `data/lane/track_v2/metadata/<session_id>.csv` ve `<session_id>.json`
+  - Etiketler: `data/lane/track_v2/annotations/etiketler.csv`
+  - Oturum bazlı bölme: `data/lane/track_v2/splits/` (`train.csv`, `val.csv`, `test.csv`, `split_summary.json`)
+  - Deneyler ve ağırlıklar: `experiments/lane_track_v2_<deney_adi>/` ve `checkpoints/lane_track_v2_<deney_adi>_best.pt`
+- **[KESİN] Etiketleme Sözleşmesi (Başlangıç):**
+  - Orijinal görüntü koordinatında üstten ~`%60` yüksekliğindeki takip edilen yol merkezi (`ok`), güvenilir hedef seçilemeyen kareler (`no_target`), eğitim dışı bırakılacak bozuk/tekrarlı kareler (`skip`).
+  - İlk 30–50 temsili kare (düz, viraj giriş/iç/çıkış, hedef kaybı) incelenip onaylanmadan toplu etiketleme veya eğitim başlatılmayacaktır.
+- **[TEST] Kontrol Güvenliği (`LaneControlTracker` — Sentetik Doğrulama):**
+  - Geçersiz karenin koordinatı EMA/türev geçmişine alınmaz; ilk geçersiz karede anında `X` gönderilir; `invalid_streak` yalnızca çalışırken artar ve `loss_patience` eşiğini aşınca kilitli `HEDEF_KAYBI` durumuna geçer; `START` ile yeniden başlatmada EMA/türev geçmişi sıfırlanır. Sentetik testlerle doğrulandı; Jetson üzerinde fiziksel pist sürüşü henüz yapılmadı.

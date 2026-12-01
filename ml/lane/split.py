@@ -90,12 +90,22 @@ def write_split_csv(out_path: Path, session_ids: List[str], grouped: Dict[str, L
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Oturum bazli grouped train/val/test bolme.")
-    parser.add_argument("--input-csv", type=Path, default=Path("data/lane/annotations/etiketler.csv"))
-    parser.add_argument("--out-dir", type=Path, default=Path("data/lane/splits"))
+    parser.add_argument("--track-version", type=str, default=None, help="Pist surumu (orn: track_v2).")
+    parser.add_argument("--input-csv", type=Path, default=None)
+    parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--val-ratio", type=float, default=0.15)
     parser.add_argument("--test-ratio", type=float, default=0.15)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+
+    if args.input_csv is None:
+        args.input_csv = (
+            Path("data/lane") / args.track_version / "annotations" / "etiketler.csv"
+            if args.track_version
+            else Path("data/lane/annotations/etiketler.csv")
+        )
+    if args.out_dir is None:
+        args.out_dir = Path("data/lane") / args.track_version / "splits" if args.track_version else Path("data/lane/splits")
 
     grouped = load_usable_rows_by_session(args.input_csv)
     if len(grouped) < 3:
@@ -123,6 +133,7 @@ def main() -> None:
     total_no_target = sum(1 for sess in (train_s + val_s + test_s) for r in grouped[sess] if r["status"] == "no_target")
 
     summary = {
+        "track_version": args.track_version,
         "seed": args.seed,
         "total_samples": total,
         "total_ok": total_ok,
