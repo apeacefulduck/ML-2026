@@ -44,7 +44,7 @@ def compute_differential_pwm(
     kp: float,
     kd: float,
     deadband: float,
-    turn_boost: int = 50,
+    turn_boost: int = 70,
     min_inner_pwm: int = 0,
 ) -> Tuple[int, int, str, float]:
     """Convert smoothed x target and derivative into left/right PWM values (PD control)."""
@@ -103,12 +103,12 @@ def main() -> None:
     parser.add_argument("--port", type=str, default="/dev/ttyACM0", help="ESP32 seri portu.")
     parser.add_argument("--baud", type=int, default=115200, help="Seri hiz.")
     parser.add_argument("--camera", type=int, default=0, help="Kamera indeksi.")
-    parser.add_argument("--base-pwm", type=int, default=62, help="Temel ileri PWM (0-255).")
+    parser.add_argument("--base-pwm", type=int, default=70, help="Temel ileri PWM (0-255).")
     parser.add_argument("--kp", type=float, default=3.5, help="Viraj donus kazanci (P).")
     parser.add_argument("--kd", type=float, default=1.2, help="Salinim sonumleme kazanci (D).")
     parser.add_argument("--ema-alpha", type=float, default=0.45, help="EMA yumusatma katsayisi (0..1, kucuk=daha yumusak).")
     parser.add_argument("--deadband", type=float, default=0.04, help="Duz gitme toleransi.")
-    parser.add_argument("--turn-boost", type=int, default=50, help="Virajda dis teker ek PWM gucu.")
+    parser.add_argument("--turn-boost", type=int, default=70, help="Virajda dis teker ek PWM gucu (70 + 70 = 140).")
     parser.add_argument("--min-inner-pwm", type=int, default=0, help="Tam donuste ic teker PWM (kartonu kaydirmamak icin 0).")
     parser.add_argument("--mode", choices=["pwm", "wasd"], default="pwm", help="Komut protokolu.")
     parser.add_argument("--dry-run", action="store_true", help="Seri port acmadan sadece test et.")

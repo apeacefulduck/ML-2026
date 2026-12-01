@@ -28,9 +28,9 @@ VL53L0X sensor;
 // =====================================
 // AYARLAR
 // =====================================
-const int NORMAL_HIZ = 100;
+const int NORMAL_HIZ = 70;
 const int YAVAS_HIZ = 65;
-const int KALKIS_HIZ = 85;
+const int KALKIS_HIZ = 75;
 const unsigned long KALKIS_SURE_MS = 65;
 
 const float YAVASLAMA_MESAFESI = 35.0;
