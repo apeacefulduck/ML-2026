@@ -1,0 +1,30 @@
+{
+  "track_version": "track_v2",
+  "note": "2 oturum mevcut oldugu icin test ayri oturumdur (v2_aydinlik_elle_01_test); val, v2_aydinlik_elle_01 sonundaki bitisik bloktur.",
+  "splits": {
+    "train": {
+      "samples": 306,
+      "ok": 284,
+      "no_target": 22,
+      "sessions": [
+        "v2_aydinlik_elle_01"
+      ]
+    },
+    "val": {
+      "samples": 68,
+      "ok": 68,
+      "no_target": 0,
+      "sessions": [
+        "v2_aydinlik_elle_01"
+      ]
+    },
+    "test": {
+      "samples": 207,
+      "ok": 207,
+      "no_target": 0,
+      "sessions": [
+        "v2_aydinlik_elle_01_test"
+      ]
+    }
+  }
+}

@@ -261,6 +261,26 @@ Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 o
   - Pist değişikliği ile model değişikliğinin etkilerini ayırmak için eski veri/etiket/split/checkpoint'ler korunmuş; `data/lane/track_v2/` altında ayrı klasör yapısı, oturum metadata'sı (`track_version`, `lighting`, `direction`, `camera_mount`, `source`) ve `--aug-profile` seçeneği (`none` / `basic` / `heavy`) hazırlanmıştır.
 - **Doğrulanan Sentetik Yazılım Testleri vs. Fiziksel Durum:**
   - *Sentetik doğrulama (Windows):* `LaneControlTracker` ile geçersiz karede anında `X` gönderimi, EMA/türev geçmişinin kirletilmemesi, `HEDEF_KAYBI` kilidi ve `START` sonrası temiz başlangıç; ayrıca `LaneTargetDataset` augmentation profilleri ve CLI arayüzleri sentetik testlerle doğrulanmıştır.
-  - *Fiziksel doğrulama (açık):* `track_v2` üzerinde henüz fiziksel araç sürüşü, yeni veri toplama, etiketleme ve model eğitimi yapılmamıştır.
+  - *Fiziksel doğrulama (açık):* `track_v2` üzerinde henüz fiziksel araç sürüşü yapılmamıştır.
+
+### Deney 9 — `track_v2` İlk Modeli (`lane_track_v2_exp1_224x128`, `GTX 1650 CUDA`, `224×128`, `80 epoch`) (1 Aralık 2026)
+- **Veri Seti & Etiket Denetimi (`data/lane/track_v2/annotations/etiketler.csv`):**
+  - Toplam **`979`** kare (`1280×720`, eksik/bozuk `0`, koordinat sınırı dışı `0`, birebir kopya `0`):
+    - `v2_aydinlik_elle_01`: `352 ok`, `22 no_target`, `335 skip` (`709` kare)
+    - `v2_aydinlik_elle_01_test`: `207 ok`, `0 no_target`, `63 skip` (`270` kare)
+  - `ok` koordinat dağılımı: `x: 15..1142 px` (ort. `477.3`, std `303.9`; `<560: 350`, `560–720: 55`, `>720: 154`), `y: 420..474 px` (ort. **`431.9` px**, std **`5.0` px** — `%60` kuralıyla yüksek tutarlılık).
+- **Bölme (`data/lane/track_v2/splits/`):**
+  - **Train (`306` kare — `v2_aydinlik_elle_01` ilk kısım):** `284 ok`, `22 no_target`.
+  - **Val (`68` kare — `v2_aydinlik_elle_01` son bitişik blok):** `68 ok`, `0 no_target`. *(Sınırlılık: Yalnızca 1 eğitim oturumu bulunduğu için `val` ayrı oturumdan değil, aynı oturumun sonundaki bitişik bloktan ayrılmıştır ve `no_target` içermemektedir.)*
+  - **Test (`207` kare — ayrı oturum `v2_aydinlik_elle_01_test`):** `207 ok`, `0 no_target`.
+- **Eğitim Ayarları:** `LaneCNN` (`175,535` parametre, `predict_validity=True`), `cuda (NVIDIA GeForce GTX 1650)`, `batch_size=32`, `epochs=80`, `seed=42`, `aug_profile=basic` (yatay ayna + hafif parlaklık/kontrast + hafif blur; ağır affine/cutout kapalı).
+- **En iyi doğrulama (Val):** Epoch `68` — `best_val_loss = 0.041427` (`test_loss = 0.034477`).
+- **Bağımsız Test Oturumu Metrikleri (`v2_aydinlik_elle_01_test`, `207 ok` kare, `1280×720`):**
+  - `x` MAE: **`111.03` px** | `y` MAE: **`10.63` px**
+  - 2D Öklid — Ortalama: **`112.49` px** | Medyan: **`86.72` px** | P90: **`252.22` px** | RMSE: **`142.19` px**
+  - **Geçerlilik Confusion Matrix (eşik `0.50`):** `TP=207, FN=0, FP=0, TN=0` (`validity_acc=1.0000`, `validity_tpr=1.0000`, skor aralığı `0.9929..0.9999`). Test setinde `no_target` karesi bulunmadığı için `TNR` ölçülmemiştir.
+- **Hata Analizi (En Yüksek Hatalı Kareler):** En yüksek 8 hata (`331.2–383.0 px`) `frame_000162..frame_000176` aralığındaki ardışık keskin sol viraj karelerinde görülmüştür; bu karelerde sağ şerit çizgisi görünürken sol çizgi kadraj dışındadır ve model sola (`x=129..388`) yönelirken insan etiketi `x=512..725` bandındadır.
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_track_v2_exp1_224x128_best.pt`, `experiments/lane_track_v2_exp1_224x128/metrics.json`, `history.json`, `loss_curve.png`, `test_predictions.json`, `test_overlays/`.
+
 
 
