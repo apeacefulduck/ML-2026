@@ -260,6 +260,7 @@ def main() -> None:
     parser.add_argument("--predict-validity", action="store_true", help="3. cikis olarak hedef gecerlilik skoru egit.")
     parser.add_argument("--validity-loss-weight", type=float, default=0.25, help="BCEWithLogitsLoss agirligi.")
     parser.add_argument("--aug-profile", choices=["none", "basic", "heavy"], default="basic", help="Egitim veri artirma profili.")
+    parser.add_argument("--init-ckpt", type=Path, default=None, help="Opsiyonel baslangic checkpoint yolu (fine-tuning/devam egitimi).")
     args = parser.parse_args()
 
     set_seed(args.seed)
@@ -286,6 +287,10 @@ def main() -> None:
     test_loader = DataLoader(test_ds, batch_size=current_batch_size, shuffle=False, pin_memory=pin_mem)
 
     model = LaneCNN(dropout=0.2, predict_validity=args.predict_validity).to(device)
+    if args.init_ckpt is not None:
+        init_ckpt = torch.load(args.init_ckpt, map_location=device, weights_only=False)
+        model.load_state_dict(init_ckpt["model_state"])
+        print(f"Baslangic agirliklari yuklendi: {args.init_ckpt}")
     param_count = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"LaneCNN parametre sayisi: {param_count:,} | predict_validity={args.predict_validity} | batch_size={current_batch_size}")
 
@@ -370,6 +375,7 @@ def main() -> None:
             "lr": args.lr,
             "seed": args.seed,
             "aug_profile": args.aug_profile,
+            "init_ckpt": str(args.init_ckpt) if args.init_ckpt is not None else None,
             "loss": "SmoothL1Loss(beta=0.05)",
             "optimizer": "AdamW(weight_decay=1e-4)",
         },

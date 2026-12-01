@@ -100,6 +100,10 @@
     - Jetson'dan gelen `track_v2` kayıtları (`v2_aydinlik_elle_01`: `709` kare, `v2_aydinlik_elle_01_test`: `270` kare) tamamen etiketlendi (`data/lane/track_v2/annotations/etiketler.csv`, `979` kare: `559 ok`, `22 no_target`, `398 skip`; `y` ort. `431.9 px`, std `5.0 px`).
     - `data/lane/track_v2/splits/` oluşturuldu (`train: 306`, `val: 68` bitişik blok, `test: 207` ayrı oturum `v2_aydinlik_elle_01_test`).
     - **Deney 9 (`lane_track_v2_exp1_224x128_best.pt`, `GTX 1650 CUDA`, `aug_profile=basic`, `80 epoch`):** En iyi epoch `68` (`best_val_loss=0.041427`). Bağımsız test (`207 ok`): `x_mae=111.03 px`, `y_mae=10.63 px`, `euclid_mean=112.49 px`, `euclid_median=86.72 px`, `p90=252.22 px`, `rmse=142.19 px`, `TP=207 / FN=0` (`no_target` yok).
+  - **`track_v2` İki Aşamalı Eğitim ve Karşılaştırma (2 Aralık 2026, 01:35):**
+    - `ml/lane/train.py` içine `--init-ckpt` seçeneği eklendi; `etiketler.csv` yeniden okunarak `splits_stage1/` ve `splits_stage2/` oluşturuldu (`v2_aydinlik_elle_01_test` test olarak tamamen dışarıda tutuldu).
+    - **Aşama 1 (`lane_track_v2_stage1_224x128_best.pt`, `lr=0.001`, `80 epoch`):** `euclid_mean=123.23 px`, `euclid_median=94.58 px`, `x_mae=121.88 px`, `y_mae=9.65 px`.
+    - **Aşama 2 (`lane_track_v2_stage2_224x128_best.pt`, `--init-ckpt` ile devam, `lr=0.0002`, `60 epoch`, %50 replay):** `euclid_mean=87.76 px`, `euclid_median=70.13 px`, `x_mae=86.77 px`, `y_mae=6.61 px`, `p90=203.76 px`, `rmse=111.63 px` (Aşama 1'e göre ortalama/medyan hatada %25.9–28.8 iyileşme).
 - **Şu anki adım (Sırada / Açık Kalan İşler):**
   1. Ek `track_v2` eğitim/val oturumları (sağ/sol viraj kurtarma, düşük ışık ve `no_target` test oturumu dahil) toplanarak gerçek oturum-bazlı `val` ve `TNR` ölçümü.
   2. `lane_track_v2_exp1_224x128_best.pt` ile Jetson üzerinde fiziksel `track_v2` pist testi (`--ckpt checkpoints/lane_track_v2_exp1_224x128_best.pt --track-version track_v2`).

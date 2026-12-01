@@ -1,0 +1,42 @@
+{
+  "note": "Asama 2: v2_aydinlik_elle_01_test_20261202_002845 (%82 train / %18 bitisik val) + Asama 1 train setinin %50 replay ornekleri + Asama 1 val + ayni ayri test seansi.",
+  "train": {
+    "total": 426,
+    "ok": 414,
+    "no_target": 12,
+    "by_session": {
+      "v2_aydinlik_elle_01": {
+        "ok": 142,
+        "no_target": 11
+      },
+      "v2_aydinlik_elle_01_test_20261202_002845": {
+        "ok": 272,
+        "no_target": 1
+      }
+    }
+  },
+  "val": {
+    "total": 129,
+    "ok": 127,
+    "no_target": 2,
+    "by_session": {
+      "v2_aydinlik_elle_01": {
+        "ok": 68
+      },
+      "v2_aydinlik_elle_01_test_20261202_002845": {
+        "ok": 59,
+        "no_target": 2
+      }
+    }
+  },
+  "test": {
+    "total": 207,
+    "ok": 207,
+    "no_target": 0,
+    "by_session": {
+      "v2_aydinlik_elle_01_test": {
+        "ok": 207
+      }
+    }
+  }
+}

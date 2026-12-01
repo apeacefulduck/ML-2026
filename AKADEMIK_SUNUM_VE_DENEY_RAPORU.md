@@ -282,5 +282,30 @@ Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 o
 - **Hata Analizi (En Yüksek Hatalı Kareler):** En yüksek 8 hata (`331.2–383.0 px`) `frame_000162..frame_000176` aralığındaki ardışık keskin sol viraj karelerinde görülmüştür; bu karelerde sağ şerit çizgisi görünürken sol çizgi kadraj dışındadır ve model sola (`x=129..388`) yönelirken insan etiketi `x=512..725` bandındadır.
 - **Checkpoint & Kayıtlar:** `checkpoints/lane_track_v2_exp1_224x128_best.pt`, `experiments/lane_track_v2_exp1_224x128/metrics.json`, `history.json`, `loss_curve.png`, `test_predictions.json`, `test_overlays/`.
 
+### Deney 10 — `track_v2` İki Aşamalı Eğitim ve Karşılaştırma (2 Aralık 2026)
+- **Etiket & Oturum Envanteri (`data/lane/track_v2/annotations/etiketler.csv`, güncel doğrudan okuma):**
+  - `v2_aydinlik_elle_01` (`709` kare): `352 ok`, `22 no_target`, `335 skip`
+  - `v2_aydinlik_elle_01_test_20261202_002845` (`621` kare, `0` etiketsiz): `331 ok`, `3 no_target`, `287 skip`
+  - `v2_aydinlik_elle_01_test` (`270` kare — ayrı test oturumu): `207 ok`, `0 no_target`, `63 skip`
+- **Aşama 1 (`lane_track_v2_stage1_224x128_best.pt`, sıfırdan, `lr=0.001`, `80 epoch`, `aug_profile=basic`):**
+  - **Split (`splits_stage1/`):** Train `306` (`284 ok / 22 no_target` — `v2_aydinlik_elle_01` ilk %82), Val `68` (`68 ok / 0 no_target` — aynı oturumun son %18 bitişik bloğu), Test `207` (`v2_aydinlik_elle_01_test`).
+  - **En iyi Val:** Epoch `55` (`best_val_loss = 0.043108`).
+- **Aşama 2 (`lane_track_v2_stage2_224x128_best.pt`, `--init-ckpt` Aşama 1'den devam, `lr=0.0002`, `60 epoch`, `aug_profile=basic`):**
+  - **Split (`splits_stage2/`):** Train `426` (`v2_aydinlik_elle_01_test_20261202_002845` ilk %82 [`272 ok / 1 no_target`] + Aşama 1 train'den %50 replay [`142 ok / 11 no_target`]), Val `129` (`68 ok` Aşama 1 val + `59 ok / 2 no_target` yeni oturum son %18), Test `207` (aynı `v2_aydinlik_elle_01_test`).
+  - **En iyi Val:** Epoch `54` (`best_val_loss = 0.030302`).
+- **Aynı Görülmemiş Test Oturumunda Karşılaştırma (`v2_aydinlik_elle_01_test`, `207 ok` kare, `1280×720`):**
+
+| Metrik | Aşama 1 (`lr=0.001`) | Aşama 2 (`lr=0.0002` + replay) | Değişim |
+|---|---:|---:|---:|
+| `x` MAE (px) | 121.88 | **86.77** | **%28.8 ↓** |
+| `y` MAE (px) | 9.65 | **6.61** | **%31.5 ↓** |
+| 2D Öklid Ort. (px) | 123.23 | **87.76** | **%28.8 ↓** |
+| 2D Öklid Medyan (px) | 94.58 | **70.13** | **%25.9 ↓** |
+| 2D Öklid P90 (px) | 263.30 | **203.76** | **%22.6 ↓** |
+| 2D Öklid RMSE (px) | 154.72 | **111.63** | **%27.9 ↓** |
+
+- **Geçerlilik & Sınırlılıklar:** Her iki model de `207/207` `ok` kareyi geçerli (`TPR=1.0`, skor `0.9962–1.0` / `0.9992–1.0`) bulmuştur; ancak test oturumunda `no_target` karesi bulunmadığından (`0` adet) hedef kaybı (`K`) reddetme başarısı (`TNR`) güvenilir biçimde ölçülmemiştir. Ayrıca `val` bölümleri ayrı oturumlardan değil, eğitim oturumlarının bitişik son bloklarından ayrıldığı için tam bağımsız değildir.
+
+
 
 

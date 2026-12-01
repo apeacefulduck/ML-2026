@@ -1,0 +1,34 @@
+{
+  "note": "Asama 1: Guncel etiketler.csv uzerinden yalniz v2_aydinlik_elle_01 (%82 train / %18 bitisik val) + ayri test seansi.",
+  "train": {
+    "total": 306,
+    "ok": 284,
+    "no_target": 22,
+    "by_session": {
+      "v2_aydinlik_elle_01": {
+        "ok": 284,
+        "no_target": 22
+      }
+    }
+  },
+  "val": {
+    "total": 68,
+    "ok": 68,
+    "no_target": 0,
+    "by_session": {
+      "v2_aydinlik_elle_01": {
+        "ok": 68
+      }
+    }
+  },
+  "test": {
+    "total": 207,
+    "ok": 207,
+    "no_target": 0,
+    "by_session": {
+      "v2_aydinlik_elle_01_test": {
+        "ok": 207
+      }
+    }
+  }
+}
