@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -84,7 +85,7 @@ def load_annotations(csv_path: Path) -> Dict[str, Annotation]:
 
 
 def save_annotations(csv_path: Path, records: Dict[str, Annotation], order: List[SampleItem]) -> None:
-    """Persist annotations to CSV in deterministic sample order."""
+    """Persist annotations to CSV in deterministic sample order (OneDrive-safe retry)."""
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = csv_path.with_suffix(".csv.tmp")
     with tmp_path.open("w", newline="", encoding="utf-8") as f:
@@ -104,7 +105,15 @@ def save_annotations(csv_path: Path, records: Dict[str, Annotation], order: List
                         "status": ann.status,
                     }
                 )
-    tmp_path.replace(csv_path)
+    for attempt in range(10):
+        try:
+            tmp_path.replace(csv_path)
+            return
+        except PermissionError:
+            time.sleep(0.05 * (attempt + 1))
+    # Fallback if OneDrive holds a persistent lock on replace
+    csv_path.write_text(tmp_path.read_text(encoding="utf-8"), encoding="utf-8")
+    tmp_path.unlink(missing_ok=True)
 
 
 def draw_overlay(
@@ -184,8 +193,11 @@ def draw_overlay(
 
 
 def next_unlabeled_index(samples: List[SampleItem], records: Dict[str, Annotation], start: int) -> int:
-    """Return the first index >= start that is not yet in records, or len(samples)."""
-    return next((i for i in range(start, len(samples)) if samples[i].rel_path not in records), len(samples))
+    """Return the first index >= start (wrapping around once) not yet in records, or len(samples)."""
+    nxt = next((i for i in range(start, len(samples)) if samples[i].rel_path not in records), None)
+    if nxt is not None:
+        return nxt
+    return next((i for i in range(0, min(start, len(samples))) if samples[i].rel_path not in records), len(samples))
 
 
 def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool, session_filters: Optional[List[str]]) -> None:

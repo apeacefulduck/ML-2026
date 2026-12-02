@@ -306,6 +306,21 @@ Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 o
 
 - **Geçerlilik & Sınırlılıklar:** Her iki model de `207/207` `ok` kareyi geçerli (`TPR=1.0`, skor `0.9962–1.0` / `0.9992–1.0`) bulmuştur; ancak test oturumunda `no_target` karesi bulunmadığından (`0` adet) hedef kaybı (`K`) reddetme başarısı (`TNR`) güvenilir biçimde ölçülmemiştir. Ayrıca `val` bölümleri ayrı oturumlardan değil, eğitim oturumlarının bitişik son bloklarından ayrıldığı için tam bağımsız değildir.
 
+### Deney 11 — Sıfırdan Yeniden Etiketlenen `track_v2` Seti (`lane_track_v2_relabel_224x128`, `GTX 1650 CUDA`, `80 epoch`) (2 Aralık 2026)
+- **Veri Seti & Split (`data/lane/track_v2/splits_v2_relabel/`):**
+  - `1.600` kare sıfırdan yeniden etiketlendi (`v2_aydinlik_elle_01`: `336 ok / 16 no_target / 357 skip`; `20261202_002845`: `299 ok / 17 no_target / 305 skip`; `v2_aydinlik_elle_01_test`: `191 ok / 0 no_target / 79 skip`).
+  - **Train (`547` kare — iki eğitim oturumunun ilk %82 bitişik blokları):** `527 ok`, `20 no_target`.
+  - **Val (`121` kare — iki eğitim oturumunun son %18 bitişik blokları):** `108 ok`, `13 no_target`.
+  - **Test (`191` kare — ayrı `v2_aydinlik_elle_01_test` oturumu):** `191 ok`, `0 no_target`.
+- **Ayarlar:** `LaneCNN` (`175,535` parametre, `predict_validity=True`), `224×128`, `crop_top_frac=0.15`, `batch_size=32`, `lr=0.001`, `seed=42`, `aug_profile=basic`, `cuda (NVIDIA GeForce GTX 1650)`.
+- **En iyi doğrulama (Val):** Epoch `36` (`best_val_loss = 0.068001` yaklaşık — bkz. `metrics.json`).
+- **Bağımsız Test Oturumu Metrikleri (`191 ok` kare, `1280×720`):**
+  - `x` MAE: **`67.19` px** | `y` MAE: **`7.67` px**
+  - 2D Öklid — Ortalama: **`68.87` px** | Medyan: **`55.35` px** | P90: **`135.68` px** | RMSE: **`89.54` px**
+  - **Geçerlilik:** `191/191` `ok` kare geçerli (`validity_acc=1.0`, `validity_tpr=1.0`); test setinde `no_target` karesi bulunmadığından `TNR` ölçülmemiştir.
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_track_v2_relabel_224x128_best.pt`, `experiments/lane_track_v2_relabel_224x128/`.
+
+
 
 
 

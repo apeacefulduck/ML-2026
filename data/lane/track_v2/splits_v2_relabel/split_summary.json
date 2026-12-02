@@ -1,0 +1,42 @@
+{
+  "note": "Sifirdan yeniden etiketlenen track_v2 seti: iki egitim oturumunun ilk %82 bitisik bloklari train, son %18 bitisik bloklari val; v2_aydinlik_elle_01_test tamamen ayri test oturumudur.",
+  "train": {
+    "total": 547,
+    "ok": 527,
+    "no_target": 20,
+    "by_session": {
+      "v2_aydinlik_elle_01": {
+        "ok": 272,
+        "no_target": 16
+      },
+      "v2_aydinlik_elle_01_test_20261202_002845": {
+        "ok": 255,
+        "no_target": 4
+      }
+    }
+  },
+  "val": {
+    "total": 121,
+    "ok": 108,
+    "no_target": 13,
+    "by_session": {
+      "v2_aydinlik_elle_01": {
+        "ok": 64
+      },
+      "v2_aydinlik_elle_01_test_20261202_002845": {
+        "ok": 44,
+        "no_target": 13
+      }
+    }
+  },
+  "test": {
+    "total": 191,
+    "ok": 191,
+    "no_target": 0,
+    "by_session": {
+      "v2_aydinlik_elle_01_test": {
+        "ok": 191
+      }
+    }
+  }
+}

@@ -104,6 +104,10 @@
     - `ml/lane/train.py` içine `--init-ckpt` seçeneği eklendi; `etiketler.csv` yeniden okunarak `splits_stage1/` ve `splits_stage2/` oluşturuldu (`v2_aydinlik_elle_01_test` test olarak tamamen dışarıda tutuldu).
     - **Aşama 1 (`lane_track_v2_stage1_224x128_best.pt`, `lr=0.001`, `80 epoch`):** `euclid_mean=123.23 px`, `euclid_median=94.58 px`, `x_mae=121.88 px`, `y_mae=9.65 px`.
     - **Aşama 2 (`lane_track_v2_stage2_224x128_best.pt`, `--init-ckpt` ile devam, `lr=0.0002`, `60 epoch`, %50 replay):** `euclid_mean=87.76 px`, `euclid_median=70.13 px`, `x_mae=86.77 px`, `y_mae=6.61 px`, `p90=203.76 px`, `rmse=111.63 px` (Aşama 1'e göre ortalama/medyan hatada %25.9–28.8 iyileşme).
+  - **Sıfırdan Yeniden Etiketlenen `track_v2` Modeli — Deney 11 (2 Aralık 2026, 03:06):**
+    - `lane_labeler.py` içindeki OneDrive dosya kilidi (`PermissionError`) yeniden deneme mekanizmasıyla giderildi.
+    - `1.600` kare sıfırdan yeniden etiketlendi; `splits_v2_relabel/` (`train: 547`, `val: 121`, `test: 191`) oluşturuldu.
+    - **Deney 11 (`lane_track_v2_relabel_224x128_best.pt`, `GTX 1650 CUDA`, `lr=0.001`, `80 epoch`, `aug_profile=basic`):** En iyi epoch `36`. Ayrı test oturumunda (`191 ok`): `x_mae=67.19 px`, `y_mae=7.67 px`, `euclid_mean=68.87 px`, `euclid_median=55.35 px`, `p90=135.68 px`, `rmse=89.54 px`.
 - **Şu anki adım (Sırada / Açık Kalan İşler):**
   1. Ek `track_v2` eğitim/val oturumları (sağ/sol viraj kurtarma, düşük ışık ve `no_target` test oturumu dahil) toplanarak gerçek oturum-bazlı `val` ve `TNR` ölçümü.
   2. `lane_track_v2_exp1_224x128_best.pt` ile Jetson üzerinde fiziksel `track_v2` pist testi (`--ckpt checkpoints/lane_track_v2_exp1_224x128_best.pt --track-version track_v2`).
