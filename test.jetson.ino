@@ -29,12 +29,10 @@ VL53L0X sensor;
 // AYARLAR
 // =====================================
 const int NORMAL_HIZ = 70;
-const int YAVAS_HIZ = 65;
 const int KALKIS_HIZ = 75;
 const unsigned long KALKIS_SURE_MS = 65;
 
-const float YAVASLAMA_MESAFESI = 35.0;
-const float DURMA_MESAFESI = 23.0;
+const float DURMA_MESAFESI = 20.0;
 
 const unsigned long OLCUM_ARALIGI = 100;
 const unsigned long YAZDIRMA_ARALIGI = 500;
@@ -117,9 +115,6 @@ bool sensorGuvenli() {
 }
 
 int mesafeyeGoreOlcekle(int pwm) {
-  if (mesafeCM <= YAVASLAMA_MESAFESI) {
-    return (int)roundf(pwm * ((float)YAVAS_HIZ / (float)NORMAL_HIZ));
-  }
   return pwm;
 }
 
