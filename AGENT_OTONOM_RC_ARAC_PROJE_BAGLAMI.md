@@ -699,3 +699,27 @@ Bu bağlantıların içeriği bu derleme kapsamında yeniden araştırılmadı; 
   - İlk 30–50 temsili kare (düz, viraj giriş/iç/çıkış, hedef kaybı) incelenip onaylanmadan toplu etiketleme veya eğitim başlatılmayacaktır.
 - **[TEST] Kontrol Güvenliği (`LaneControlTracker` — Sentetik Doğrulama):**
   - Geçersiz karenin koordinatı EMA/türev geçmişine alınmaz; ilk geçersiz karede anında `X` gönderilir; `invalid_streak` yalnızca çalışırken artar ve `loss_patience` eşiğini aşınca kilitli `HEDEF_KAYBI` durumuna geçer; `START` ile yeniden başlatmada EMA/türev geçmişi sıfırlanır. Sentetik testlerle doğrulandı; Jetson üzerinde fiziksel pist sürüşü henüz yapılmadı.
+
+---
+
+## 22. 4 Aralık 2026 Güncellemesi — Yeni Kamera Açısı (`kitkat` Pilot Veri Seti), CUDA Eğitimi ve PWM Güncellemesi
+
+- **Ne değişti:**
+  - Yeni kamera açısıyla toplanan `kitkat` oturumları (`C:\Users\Tahaa\OneDrive\Belgeler\ChatGPT\ml agent\JetsonDataset\`) proje altına aktarıldı (`data/lane/kitkat/`), eski veri setleri ve checkpoint'ler korundu.
+  - Windows PC'de CUDA (`NVIDIA GeForce GTX 1650`) üzerinde sıfırdan yeni bir `LaneCNN` (`predict_validity=True`, `224x128`, `crop_top_frac=0.15`, `basic` augmentation, 80 epoch) eğitildi.
+  - Kontrol varsayılanları kullanıcı isteğiyle güncellendi: `runtime/jetson/lane_autonomous.py` içinde `--base-pwm 75` ve `--turn-boost 65` (maksimum dönüş PWM'i `75 + 65 = 140`), `test.jetson.ino` içinde `NORMAL_HIZ = 75` yapıldı.
+- **Veri oturumları ve sayıları (`data/lane/kitkat/splits/` — tümü `ok`, eksik dosya `0`):**
+  - `train.csv` (441 kare): `20261203_205339_314598_c8ab4a17` (`kitkatduzyol`, 191) + `20261203_230059_936548_7cffcc41` (`kitkatviraj2`, 250).
+  - `val.csv` (335 kare): `20261203_201305_026011_e5434603` (`kitkatviraj1`, 189) + `20261203_225101_704365_9d7895b2` (`kitkatduzyol2`, 146).
+  - `test.csv` (66 kare — yalnızca test): `20261203_234124_986098_2a135a8d` (`kitkat_test1`, 66).
+  - Not: `20261203_223825_084406_d0d66a43` (`kitkatviraj2`) 0 kare olduğu için boş oturum olarak dışarıda kaldı.
+- **Model ve çıktı yolları:**
+  - Yeni checkpoint: `checkpoints/lane_kitkat_224x128_best.pt` (en iyi epoch: 71, 175.535 parametre).
+  - Deney çıktıları: `experiments/lane_kitkat_224x128/` (`metrics.json`, `history.json`, `loss_curve.png`, `test_predictions.json`, `test_overlays/`).
+- **Test sonuçları (`kitkat_test1`, 1280×720 piksel uzayı):**
+  - `x_mae_px`: `56.33 px`, `y_mae_px`: `6.16 px`, `euclid_mean_px`: `57.67 px`, `euclid_median_px`: `43.5 px`, `euclid_p90_px`: `115.1 px`, `euclid_rmse_px`: `78.77 px`.
+  - Veri setinde `no_target` karesi bulunmadığından `validity_tpr = 1.0` (negatif sınıf yok); `HEDEF_KAYBI` eşiği gerçek `no_target` kareleriyle ayrıca test edilmedi.
+- **Henüz doğrulanmayanlar ve sıradaki adım:**
+  - Yeni checkpoint (`checkpoints/lane_kitkat_224x128_best.pt`) henüz Jetson'a kopyalanmadı; Jetson üzerindeki `rc-web.service` / `web_rc/lane_autonomous_web.py` servis yapılandırması ve canlı doğrulama henüz yapılmadı.
+  - `test.jetson.ino` (`NORMAL_HIZ = 75`) henüz ESP32-S3'e yüklenmedi (kullanıcı bildirimi).
+  - Sıradaki adım: Checkpoint'i Jetson'a kopyalamak, `systemctl cat rc-web.service` ile aktif `--ckpt` ve PWM parametrelerini doğrulamak, araç hareketsizken kamera/tahmin kontrolü yapıp ardından gözetimli düşük hız pist testi gerçekleştirmek.
