@@ -320,6 +320,29 @@ Jetson Orin Nano üzerinde `runtime/jetson/lane_autonomous.py` ile toplam **13 o
   - **Geçerlilik:** `191/191` `ok` kare geçerli (`validity_acc=1.0`, `validity_tpr=1.0`); test setinde `no_target` karesi bulunmadığından `TNR` ölçülmemiştir.
 - **Checkpoint & Kayıtlar:** `checkpoints/lane_track_v2_relabel_224x128_best.pt`, `experiments/lane_track_v2_relabel_224x128/`.
 
+### Deney 12 — Gözden Geçirilmiş `track_v2` Seti (`lane_track_v2_review_224x128`, `GTX 1650 CUDA`, `80 epoch`) (3 Aralık 2026)
+- **Veri Seti & Split (`data/lane/track_v2/splits_v2_review/`):**
+  - Gözden geçirme sonrası karanlık kareler (`frame_000403..000412`) ve belirsiz kareler `skip` yapıldı; tüm oturumlarda `no_target` sayısı `0` oldu (`v2_aydinlik_elle_01`: `391 ok / 318 skip`; `20261202_002845`: `259 ok / 362 skip`; `v2_aydinlik_elle_01_test`: `188 ok / 82 skip`).
+  - **Train (`532 ok`):** `v2_aydinlik_elle_01` (`320 ok`) + `20261202_002845` (`212 ok`).
+  - **Val (`118 ok`):** `v2_aydinlik_elle_01` (`71 ok`) + `20261202_002845` (`47 ok`).
+  - **Test (`188 ok` — ayrı `v2_aydinlik_elle_01_test` oturumu):** `188 ok`, `0 no_target`.
+- **Ayarlar:** `LaneCNN` (`175,535` parametre, `predict_validity=True`), `224×128`, `crop_top_frac=0.15`, `batch_size=32`, `lr=0.001`, `seed=42`, `aug_profile=basic`, `cuda (NVIDIA GeForce GTX 1650)`. En iyi epoch: `28`.
+- **Aynı Test Seti (`splits_v2_review/test.csv`, `188 ok` kare) Üzerinde Deney 11 vs. Deney 12 Karşılaştırması:**
+
+| Metrik (`188 ok` kare) | Deney 11 (`relabel`) | Deney 12 (`review`) | Fark |
+|---|---:|---:|---:|
+| Test Loss | **0.01695** | 0.02722 | +%60.6 ↑ |
+| `x` MAE (px) | **63.98** | 89.77 | +%40.3 ↑ |
+| `y` MAE (px) | **7.70** | 11.72 | +%52.2 ↑ |
+| 2D Öklid Ort. (px) | **65.85** | 92.33 | +%40.2 ↑ |
+| 2D Öklid Medyan (px) | **47.01** | 72.77 | +%54.8 ↑ |
+| 2D Öklid P90 (px) | **144.49** | 193.09 | +%33.6 ↑ |
+| 2D Öklid RMSE (px) | **87.73** | 117.56 | +%34.0 ↑ |
+
+- **Önemli Not:** Tüm `no_target` etiketleri `ok`/`skip` olarak değiştirildiği için (`0 no_target`), Deney 12 modeli hedef kaybı (`K`) reddetmeyi öğrenemez (`TNR` ölçülemez).
+- **Checkpoint & Kayıtlar:** `checkpoints/lane_track_v2_review_224x128_best.pt`, `experiments/lane_track_v2_review_224x128/`.
+
+
 
 
 

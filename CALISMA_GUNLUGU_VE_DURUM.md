@@ -108,6 +108,9 @@
     - `lane_labeler.py` içindeki OneDrive dosya kilidi (`PermissionError`) yeniden deneme mekanizmasıyla giderildi.
     - `1.600` kare sıfırdan yeniden etiketlendi; `splits_v2_relabel/` (`train: 547`, `val: 121`, `test: 191`) oluşturuldu.
     - **Deney 11 (`lane_track_v2_relabel_224x128_best.pt`, `GTX 1650 CUDA`, `lr=0.001`, `80 epoch`, `aug_profile=basic`):** En iyi epoch `36`. Ayrı test oturumunda (`191 ok`): `x_mae=67.19 px`, `y_mae=7.67 px`, `euclid_mean=68.87 px`, `euclid_median=55.35 px`, `p90=135.68 px`, `rmse=89.54 px`.
+  - **Gözden Geçirilmiş `track_v2` Seti — Deney 12 (3 Aralık 2026, 03:27):**
+    - `etiketler.csv` gözden geçirildi (`838 ok`, `762 skip`, `0 no_target`); `splits_v2_review/` (`train: 532`, `val: 118`, `test: 188`) oluşturuldu.
+    - **Deney 12 (`lane_track_v2_review_224x128_best.pt`, en iyi epoch `28`):** Aynı `188` test karesinde `x_mae=89.77 px`, `y_mae=11.72 px`, `euclid_mean=92.33 px`, `euclid_median=72.77 px` (Deney 11 aynı `188` karede `euclid_mean=65.85 px`, `euclid_median=47.01 px`).
 - **Şu anki adım (Sırada / Açık Kalan İşler):**
   1. Ek `track_v2` eğitim/val oturumları (sağ/sol viraj kurtarma, düşük ışık ve `no_target` test oturumu dahil) toplanarak gerçek oturum-bazlı `val` ve `TNR` ölçümü.
   2. `lane_track_v2_exp1_224x128_best.pt` ile Jetson üzerinde fiziksel `track_v2` pist testi (`--ckpt checkpoints/lane_track_v2_exp1_224x128_best.pt --track-version track_v2`).
