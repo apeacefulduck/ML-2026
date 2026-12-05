@@ -1,0 +1,25 @@
+{
+  "total_samples": 338,
+  "splits": {
+    "train": {
+      "samples": 227,
+      "sources": [
+        "duzyol (contiguous 82%)",
+        "viraj (contiguous 82%)"
+      ]
+    },
+    "val": {
+      "samples": 51,
+      "sources": [
+        "duzyol (contiguous 18% block)",
+        "viraj (contiguous 18% block)"
+      ]
+    },
+    "test": {
+      "samples": 60,
+      "sources": [
+        "test (100% held-out session 20261205_180258_470490_e70c4c5e)"
+      ]
+    }
+  }
+}
