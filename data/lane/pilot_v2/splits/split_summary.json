@@ -1,0 +1,44 @@
+{
+  "seed": 42,
+  "total_samples": 378,
+  "total_ok": 315,
+  "total_no_target": 63,
+  "splits": {
+    "train": {
+      "sessions": [
+        "dusuk_isik_ortadan",
+        "karsiortadan",
+        "karsisagdan",
+        "ortaviraj2",
+        "viraj1gece",
+        "virajici2"
+      ],
+      "session_count": 6,
+      "samples": 262,
+      "ok": 209,
+      "no_target": 53,
+      "ratio": 0.6931
+    },
+    "val": {
+      "sessions": [
+        "viraj1"
+      ],
+      "session_count": 1,
+      "samples": 56,
+      "ok": 49,
+      "no_target": 7,
+      "ratio": 0.1481
+    },
+    "test": {
+      "sessions": [
+        "karsisoldan",
+        "karsivirajsol"
+      ],
+      "session_count": 2,
+      "samples": 60,
+      "ok": 57,
+      "no_target": 3,
+      "ratio": 0.1587
+    }
+  }
+}

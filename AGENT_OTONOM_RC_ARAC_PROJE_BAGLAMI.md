@@ -723,3 +723,44 @@ Bu bağlantıların içeriği bu derleme kapsamında yeniden araştırılmadı; 
   - Yeni checkpoint (`checkpoints/lane_kitkat_224x128_best.pt`) henüz Jetson'a kopyalanmadı; Jetson üzerindeki `rc-web.service` / `web_rc/lane_autonomous_web.py` servis yapılandırması ve canlı doğrulama henüz yapılmadı.
   - `test.jetson.ino` (`NORMAL_HIZ = 75`) henüz ESP32-S3'e yüklenmedi (kullanıcı bildirimi).
   - Sıradaki adım: Checkpoint'i Jetson'a kopyalamak, `systemctl cat rc-web.service` ile aktif `--ckpt` ve PWM parametrelerini doğrulamak, araç hareketsizken kamera/tahmin kontrolü yapıp ardından gözetimli düşük hız pist testi gerçekleştirmek.
+
+---
+
+## 23. 5 Aralık 2026 Güncellemesi — Tabela CNN'i (`SignCNN`) Mimari, Etiketleme ve Aşama Kararları
+
+- **[KESİN] Aşamalı Veri Toplama Planı:**
+  - Şerit takibi sonrası trafik işareti koluna (`P2`) geçilmiştir.
+  - İlk aşamada yalnızca **`STOP` (`stop`)** tabelası ve işaret olmayan **negatif (boş pist)** görüntüleri toplanacaktır.
+  - **`Yaya geçidi` (`crosswalk`)** verisi ve eğitimi bir sonraki aşamada eklenecektir (nihai sistemde her iki sınıf da bulunacaktır).
+- **[KESİN] Etiketleme Aracı ve Formatı:**
+  - Bounding box etiketlemesi için **CVAT** kullanılacaktır.
+  - Export formatı **COCO 1.0** (`instances_default.json`) olarak alınacak; negatif kareler CVAT'a yüklenip kutu çizilmeden kaydedilecektir.
+  - Veri bölme (`train/val/test`) işlemi, şerit veri setinde olduğu gibi çekim oturumu bazlı (`session_id` / grouped split) yapılacaktır.
+- **[KESİN] `SignCNN` Mimari Tercihi ve Kod Sadeleştirme Kuralı:**
+  - Aynı karede birden fazla tabela (ör. `STOP` ve `Yaya geçidi`) bulunabilmesi için **sıfırdan PyTorch ile yazılmış anchor-free, tek ölçekli grid tabanlı çoklu-nesne CNN** mimarisi seçilmiştir (pretrained ağırlık / fine-tuning yok).
+  - Sunumda öğretim üyesinin kodu sildirip elle yeniden yazdırma ihtimali nedeniyle `ml/signs/` altındaki model, loss ve NMS kodları şişirilmeden kısa, sade, okunabilir ve kolay anlatılabilir tutulacaktır.
+  - Kod yapısı yalnızca `stop` ile başlasa bile sonradan `crosswalk` eklendiğinde mimariyi baştan yazmayı gerektirmeyecek şekilde sınıf sayısına (`num_classes`) göre parametrik tasarlanacaktır.
+- **[AÇIK] Sürüş Karar Katmanı Parametreleri:**
+  - Confidence eşiği, ardışık kare doğrulaması, tetikleme bounding box boyutu/alanı, `STOP` durma süresi, tekrar durmayı önleyen cooldown süresi ve `Yaya geçidi` hız düşürme oranı kodda CLI/config parametresi olarak bırakılacak; kesin eşikler gerçek pist ve kamera testleriyle belirlenecektir.
+
+
+---
+
+## 24. 9 Aralık 2026 Güncellemesi — `SignCNN` (STOP v1) Eğitimi, Testi ve Jetson Çift-Model CUDA Gözlem Entegrasyonu
+
+- **[TEST] Veri Seti Doğrulaması (`STOP_v1`):** `manifest.csv` ile `549/549` SHA256, `1280×720` boyut, kutu sınırları ve oturum ayrımı (`train ∩ val = train ∩ test = val ∩ test = ∅`) **0 hata** ile doğrulandı (`train: 268 STOP + 126 neg`, `val: 30 + 30`, `test: 50 + 45`).
+- **[KESİN] Sıfırdan `SignCNN` (`ml/signs/`):** Tek ölçekli anchor-free (`stride=8`, `384×216 → 48×27`), `526.350` parametre, `num_classes` parametrik (`crosswalk` için hazır), üstten kırpma yok, yatay aynalama yok. Binary Focal Loss (`alpha=0.25, gamma=2.0`) + GIoU/SmoothL1 kutu kaybı + saf PyTorch NMS (`iou=0.45`).
+- **[TEST] Windows GTX 1650 CUDA Eğitimi ve Bağımsız Test:**
+  - Checkpoint: `checkpoints/sign_stop_v1_384x216_best.pt` (`SHA256: d32505dc016c7d2bc66b18cfd9619721ed20d79905c92e1bd658374b4046e85c`), en iyi epoch `56`, validation PR eşiği `0.8371` (`val_AP50=1.0000`, `val_AP50:95=0.8773`).
+  - Bağımsız test (`50` STOP + `45` negatif): `AP50=1.0000`, `AP75=1.0000`, `AP50:95=0.8426`, `TP=50 / FP=0 / FN=0`, `P=R=F1=1.0000`, `50/50` pozitif tespit, `0/45` negatif yanlış alarm, kısmi (`23/23`) ve tam (`27/27`) levhalarda %100 tespit. (Not: Aynı pist ve 4 oturum nedeniyle genelleme sınırı raporda belirtildi.)
+- **[KESİN / TEST] Jetson Çift-Model CUDA Gözlem Entegrasyonu (`192.168.1.188`):**
+  - Aktif şerit modeli `checkpoints/lane_kitkatv3_224x128_best.pt` korundu; `lane_autonomous_web.py` hem `LaneCNN` hem `SignCNN` (`StopSignObserver`) için varsayılan **PyTorch FP32 `cuda:0`** (`eval()` + `inference_mode()`, sessiz CPU fallback yok) olarak güncellendi.
+  - STOP çıktısı yalnızca görsel gözlem amaçlıdır; sahte seri port müdahalesizlik testi (`ml/signs/test_non_interference.py`) ve mevcut 14 web/dataset testi geçti.
+  - Jetson Orin Nano `cuda:0` FP32 ölçümü (200 kare): şerit tek başına `113.31 FPS` (`2.67/2.95 ms` GPU), iki model asenkron gözlemle `95.86 FPS` kontrol döngüsü (`10.20/12.39 ms` döngü p50/p95, `26.6 MiB` GPU alloc).
+  - Yedek: `~/backups/rc_web_pre_stop_20261209/`. Servis yeniden başlatma (`sudo systemctl restart rc-web.service`) ve fiziksel pist doğrulaması kullanıcı onayına bırakıldı. Detaylı rapor: `experiments/sign_stop_v1/STOP_DENEY_RAPORU.md`.
+
+- **[KESİN / TEST] Kullanıcı İsteğiyle STOP Tabelasında Anında Durma Eklendi (9 Aralık 2026, 04:05):**
+  - `ml/signs/stop_action.py` (`StopActionController`) yazıldı ve Jetson `lane_autonomous_web.py`, `web_control.py` ve `live_page.html` içine entegre edildi.
+  - Varsayılan davranış: taze (`stale=False`) bir STOP tespiti (`score >= eşik`, `confirm_frames=1`) geldiği anda `X` gönderilir, araç kilitli duruşa (`STOP_TABELASI`, `paused=True`) geçer ve tekrar `START` bekler; `START` sonrası `4.0 sn` cooldown ile aracın tabelayı geçmesine izin verilir.
+  - Web arayüzünden **STOP'ta Durma: AÇIK / KAPALI** (gözlem moduna dönüş) ve **Durma şekli** (`Tam Dur (START bekle)` / `3 sn Dur + Devam` / `5 sn Dur + Devam`) canlı seçilebilir.
+  - Doğrulama: `ml/signs/test_stop_action.py` (5 senaryo) + Jetson `test_web_control` & `test_stop_dataset` (`14/14 OK`).

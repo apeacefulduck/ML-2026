@@ -1,0 +1,1775 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RC Kontrol Konsolu</title><style>
+:root{color-scheme:dark;--bg:#0d1014;--surface:#151921;--surface-2:#1b202b;--line:#28303e;--line-strong:#384355;--text:#e6e9ef;--muted:#8b95a5;--accent:#2f81f7;--accent-hover:#4b94ff;--ok:#2ea043;--warn:#c89020;--danger:#cf3638;--danger-hover:#e04749;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.topbar{position:sticky;top:0;z-index:20;background:#12161d;border-bottom:1px solid var(--line);padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;margin-right:6px}
+.brand h1{font-size:15px;font-weight:700;letter-spacing:.03em;margin:0;text-transform:uppercase;color:#f2f4f8}
+.status-pill{font-family:var(--mono);font-size:12px;padding:4px 9px;border-radius:4px;background:var(--surface-2);border:1px solid var(--line);color:var(--text)}
+.rec-pill{font-family:var(--mono);font-size:11px;font-weight:700;padding:4px 8px;border-radius:4px;background:#3a1719;border:1px solid #7d282b;color:#ffb4b6;letter-spacing:.04em}
+.modes{display:flex;gap:4px;align-items:center;flex-wrap:wrap;background:var(--bg);padding:3px;border:1px solid var(--line);border-radius:6px}
+.modes button{padding:6px 11px;font-size:13px;border:none;border-radius:4px;background:transparent;color:var(--muted);font-weight:500}
+.modes button:hover{color:var(--text);background:#1b212c}
+.modes button.selected{background:var(--surface-2);color:#fff;box-shadow:inset 0 0 0 1px var(--line-strong);font-weight:600}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+main{max-width:1620px;margin:auto;padding:14px 18px 28px}
+.top,.buttons,.stats,.fields{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.top{justify-content:space-between;margin-bottom:10px}
+h2{font-size:14px;font-weight:600;margin:0;color:#eef1f6;letter-spacing:.01em}
+h3{font-size:13px;font-weight:600;margin:0;color:#dce1ea}
+small,.muted{color:var(--muted)}
+button,input,select{font:inherit;border-radius:5px}
+button{border:1px solid var(--line);background:var(--surface-2);color:var(--text);padding:7px 12px;cursor:pointer;font-weight:500;transition:background .12s,border-color .12s}
+button:hover{border-color:var(--line-strong);background:#232a37}
+button:disabled{opacity:.42;cursor:not-allowed}
+.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+.danger{background:var(--danger);color:#fff;border-color:var(--danger);font-weight:600}
+.danger:hover{background:var(--danger-hover);border-color:var(--danger-hover)}
+.emergency{padding:7px 14px;font-size:13px;letter-spacing:.03em;text-transform:uppercase}
+input,select{background:var(--bg);border:1px solid var(--line);color:var(--text);padding:6px 9px}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+input{width:96px;font-family:var(--mono);font-size:13px}
+input.name{width:190px;font-family:inherit}
+select{min-width:210px;max-width:100%}
+label{color:var(--muted);font-size:12px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px}
+.subpanel{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:5px;background:#11151c}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(350px,1fr);gap:14px;align-items:start}
+.camera{position:relative;line-height:0;background:#080a0d;border:1px solid var(--line);border-radius:4px;overflow:hidden;min-height:180px}
+canvas,img{width:100%;height:auto;display:block}
+.camera canvas.overlay{position:absolute;inset:0;touch-action:manipulation}
+.pwm-box{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px 12px;margin-top:10px}
+.pwm-box span{font-size:12px;color:var(--muted)}
+.pwm-box b{font-family:var(--mono);font-size:17px;color:#fff}
+.drive-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.drive-actions button{padding:10px 12px;font-size:14px}
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:10px 0}
+.cfg-item{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px;display:grid;gap:5px}
+.cfg-item label{display:flex;justify-content:space-between;align-items:center;gap:6px;color:var(--text);font-size:12px}
+.cfg-item small{color:var(--muted);font-size:11px;font-family:var(--mono)}
+.cfg-row{display:flex;align-items:center;gap:8px}
+.cfg-row input[type=range]{flex:1;padding:0;accent-color:var(--accent)}
+.cfg-row input[type=number]{width:74px;padding:4px 6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;max-width:290px}
+.grid button{min-height:40px}
+.fields{margin:10px 0}
+.fields label{display:grid;gap:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px;margin-top:10px}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:4px;padding:7px 9px}
+.stat small{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}
+.stat b{display:block;font-family:var(--mono);font-size:15px;color:#f0f3f8;word-break:break-word}
+.badge{color:#9cc2ff;font-size:12px;font-family:var(--mono)}
+.section{margin-top:12px}
+#message{font-size:13px;color:#e3b341;margin-bottom:10px;min-height:18px}
+#message:empty{margin-bottom:0;min-height:0}
+details.fold{margin-top:12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+details.fold summary{padding:10px 14px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text);display:flex;align-items:center;justify-content:space-between;list-style:none}
+details.fold summary::-webkit-details-marker{display:none}
+details.fold summary::before{content:"+";font-family:var(--mono);margin-right:8px;color:var(--muted)}
+details.fold[open] summary::before{content:"-"}
+details.fold .fold-body{padding:0 14px 14px;border-top:1px solid var(--line)}
+pre{white-space:pre-wrap;font:11.5px/1.4 var(--mono);color:var(--muted);margin:10px 0 0;max-height:280px;overflow:auto;background:var(--bg);padding:10px;border-radius:4px;border:1px solid var(--line)}
+.hide{display:none!important}
+.stop-badge{display:inline-block;padding:2px 7px;border-radius:3px;font-family:var(--mono);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.st-stop,.st-crosswalk{background:#163d26;color:#7ee787;border:1px solid #26603b}
+.st-negative{background:#182b44;color:#8cbcff;border:1px solid #28466e}
+.st-skip{background:#3d2f14;color:#f0c36d;border:1px solid #6b5222}
+.st-unlabeled{background:#222833;color:#9aa4b4;border:1px solid #343d4d}
+.stop-canvas-wrap{position:relative;background:#080a0d;border:1px solid var(--line);border-radius:4px;overflow:hidden;max-width:960px;margin-top:10px}
+.stop-canvas-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair;touch-action:none}
+.cw-canvas-wrap{position:relative;background:#080a0d;border-radius:4px;overflow:auto;max-width:960px;max-height:75vh;margin-top:10px;border:1px solid var(--line)}
+.cw-canvas-wrap canvas{width:100%;height:auto;display:block;cursor:crosshair;touch-action:none}
+.cw-canvas-wrap.zoomed canvas{width:200%;max-width:none}
+.warn-box{background:#2a2112;border:1px solid #695124;color:#efd095;padding:8px 10px;border-radius:4px;font-size:12.5px;margin-top:8px}
+.err-box{background:#341719;border:1px solid #7d2c30;color:#f7b6b9;padding:8px 10px;border-radius:4px;font-size:12.5px;margin-top:8px}
+.chip-grid{display:flex;flex-wrap:wrap;gap:5px;max-height:170px;overflow-y:auto;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:4px;margin-top:8px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:3px 7px;border-radius:3px;border:1px solid var(--line);background:var(--surface-2);font-family:var(--mono);font-size:11.5px;cursor:pointer}
+.chip.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.chip input{width:auto;margin:0;padding:0}
+code{font-family:var(--mono);font-size:12px;background:#1c222e;padding:1px 4px;border-radius:3px}
+@media(max-width:960px){.layout{grid-template-columns:1fr}.topbar{padding:10px 12px}main{padding:12px}}
+</style></head><body>
+<header class="topbar">
+  <div class="brand">
+    <h1>OTONOM RC</h1>
+    <span id="status" class="status-pill">Bağlanıyor…</span>
+    <span id="rec-pill" class="rec-pill hide">REC</span>
+  </div>
+  <nav class="modes">
+    <button id="mode-auto" onclick="setMode('auto')">Otonom</button>
+    <button id="mode-dataset" onclick="setMode('dataset')">Manuel Video</button>
+    <button id="mode-live" onclick="setMode('live')">Canlı Etiketleme</button>
+    <button id="mode-stop" onclick="setMode('stop')">STOP Veri</button>
+    <button id="mode-crosswalk" onclick="setMode('crosswalk')">Yaya Geçidi Veri</button>
+  </nav>
+  <div class="topbar-right">
+    <button class="danger emergency" onclick="stopAll()">ACİL DURDUR</button>
+  </div>
+</header>
+<main>
+<div id="message" role="status"></div>
+<div class="layout">
+<section class="panel">
+  <div class="top"><h2>Kamera Akışı</h2><span id="camera-state" class="badge">Hazır</span></div>
+  <div class="camera"><canvas id="view"></canvas><canvas id="overlay" class="overlay"></canvas></div>
+  <div id="live-help" class="section muted">Aracı konumlandırın; durup görüntü sabitlendikten sonra hedefe tıklayın.</div>
+  <div id="live-label-controls" class="buttons section">
+    <label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="line" checked style="width:auto"> %60 referans çizgisi</label>
+    <button id="no-target" onclick="labelFrame('no_target')">Hedef yok (K)</button>
+    <button onclick="skipFrame()">Geç (S)</button>
+    <button onclick="undo()">Son etiketi geri al</button>
+  </div>
+  <div id="stop-live-controls" class="section hide">
+    <div id="stop-capture-bar">
+      <div class="buttons">
+        <button class="primary" onclick="stopCaptureNow()">Kare Kaydet</button>
+        <button onclick="stopFreezeStart()">Dondur ve Etiketle</button>
+      </div>
+      <div class="fields" style="margin:8px 0 4px">
+        <label>Otomatik aralık (sn)<input id="stop-interval" type="number" min="0.2" max="60" step="0.1" value="1.0"></label>
+        <button id="stop-auto-start" class="primary" style="align-self:flex-end" onclick="stopToggleAuto(true)">Otomatik Kayıt Başlat</button>
+        <button id="stop-auto-stop" class="danger" style="align-self:flex-end" onclick="stopToggleAuto(false)">Otomatik Kayıt Durdur</button>
+        <span id="stop-auto-badge" class="badge" style="align-self:center"></span>
+      </div>
+      <div class="muted" style="font-size:12px">W/A/S/D tuşlarını basılı tutarak sürerken ham kare toplayabilirsiniz.</div>
+    </div>
+    <div id="stop-freeze-bar" class="hide">
+      <div class="warn-box">Kare donduruldu. STOP levhasının etrafına kutu çizin veya durum seçin.</div>
+      <div class="buttons section">
+        <button onclick="stopFreezeUndoBox()">Son Kutuyu Sil</button>
+        <button onclick="stopFreezeClearBoxes()">Kutuları Temizle</button>
+        <button id="stop-freeze-save-btn" class="primary" onclick="stopFreezeSave('stop')">Kaydet (stop)</button>
+        <button onclick="stopFreezeSave('negative')">Negatif</button>
+        <button onclick="stopFreezeSave('skip')">Geç (skip)</button>
+        <button class="danger" onclick="stopFreezeCancel()">İptal</button>
+      </div>
+    </div>
+  </div>
+  <div id="cw-live-controls" class="section hide">
+    <div id="cw-capture-bar">
+      <div class="buttons">
+        <button class="primary" onclick="cwCaptureNow()">Kare Kaydet</button>
+        <button onclick="cwFreezeStart()">Dondur ve Etiketle</button>
+      </div>
+      <div class="fields" style="margin:8px 0 4px">
+        <label>Otomatik aralık (sn)<input id="cw-interval" type="number" min="0.2" max="60" step="0.1" value="1.0"></label>
+        <button id="cw-auto-start" class="primary" style="align-self:flex-end" onclick="cwToggleAuto(true)">Otomatik Kayıt Başlat</button>
+        <button id="cw-auto-stop" class="danger" style="align-self:flex-end" onclick="cwToggleAuto(false)">Otomatik Kayıt Durdur</button>
+        <span id="cw-auto-badge" class="badge" style="align-self:center"></span>
+      </div>
+      <div class="muted" style="font-size:12px">Kareler ham olarak kaydedilir. W/A/S/D sürüşü bu modda aktiftir.</div>
+    </div>
+    <div id="cw-freeze-bar" class="hide">
+      <div class="warn-box">Kare donduruldu. Yaya geçidini tek bir <code>crosswalk</code> kutusuyla işaretleyin; STOP tabelası da varsa <code>stop</code> sınıfını seçip ayrı kutu çizin.</div>
+      <div class="buttons section">
+        <button id="cw-fcls-crosswalk" class="primary" onclick="cwSetDrawClass('crosswalk')">Sınıf: crosswalk</button>
+        <button id="cw-fcls-stop" onclick="cwSetDrawClass('stop')">Sınıf: stop</button>
+        <button onclick="cwFreezeDeleteSelected()">Seçili Kutuyu Sil</button>
+        <button onclick="cwFreezeUndoBox()">Son Kutuyu Sil</button>
+        <button onclick="cwFreezeClearBoxes()">Temizle</button>
+      </div>
+      <div class="buttons section">
+        <button id="cw-freeze-save-btn" class="primary" onclick="cwFreezeSave('crosswalk')">Kaydet (crosswalk)</button>
+        <button id="cw-freeze-save-stop-btn" onclick="cwFreezeSave('stop')">Kaydet (yalnızca stop)</button>
+        <button onclick="cwFreezeSave('negative')">Negatif</button>
+        <button onclick="cwFreezeSave('skip')">Geç (skip)</button>
+        <button class="danger" onclick="cwFreezeCancel()">İptal</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="other" class="panel">
+  <div id="auto-controls">
+    <div class="top"><h2>Otonom Sürüş Kontrolü</h2></div>
+    <div class="drive-actions">
+      <button class="primary" onclick="act('/start')">Otonom sürüşü başlat</button>
+      <button class="danger" onclick="stopAll()">Durdur (STOP)</button>
+    </div>
+    <div class="pwm-box">
+      <span>Anlık PWM:</span><b id="live-pwm">X</b>
+      <span id="live-pwm-meta"></span>
+    </div>
+
+    <div class="subpanel" id="stop-obs-panel">
+      <div class="top">
+        <h3>STOP Algılama ve Durma</h3>
+        <span id="obs-status-badge" class="stop-badge st-unlabeled">BEKLENİYOR</span>
+      </div>
+      <div id="obs-mode-note" class="muted" style="font-size:12px;margin-bottom:8px">STOP'ta otomatik durma AKTİF</div>
+      <div class="buttons">
+        <button id="obs-toggle-btn" onclick="toggleStopObs()">STOP Modeli: AÇIK</button>
+        <button id="obs-action-btn" class="danger" onclick="toggleStopAction()">STOP'ta Durma: AÇIK</button>
+        <select id="obs-hold-sel" style="min-width:155px;padding:6px 8px" onchange="setStopHold(this.value)">
+          <option value="0">Tam Dur (START bekle)</option>
+          <option value="3">3 sn Dur + Devam</option>
+          <option value="5">5 sn Dur + Devam</option>
+        </select>
+      </div>
+      <div class="buttons" style="margin-top:8px">
+        <label style="display:flex;align-items:center;gap:8px;width:100%">Eşik
+          <input id="obs-thr-rng" type="range" min="0.05" max="0.99" step="0.01" value="0.84" style="flex:1;padding:0;accent-color:var(--accent)" oninput="syncObsThr(this.value,false)" onchange="syncObsThr(this.value,true)">
+          <input id="obs-thr-num" type="number" min="0.05" max="0.99" step="0.01" value="0.84" style="width:68px;padding:4px 6px" onchange="syncObsThr(this.value,true)">
+        </label>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>Durum</small><b id="obs-act-state" style="font-size:13px">HAZIR</b></div>
+        <div class="stat"><small>Tespit / Skor</small><b><span id="obs-count">0</span> · <span id="obs-score">0.00</span></b></div>
+        <div class="stat"><small>Eşik / Yaş</small><b><span id="obs-thr-val">-</span> · <span id="obs-age">-</span></b></div>
+        <div class="stat"><small>Şerit (GPU / FPS)</small><b id="obs-lane-perf" style="font-size:12px">-</b></div>
+        <div class="stat"><small>STOP (GPU / FPS)</small><b id="obs-sign-perf" style="font-size:12px">-</b></div>
+      </div>
+      <div id="obs-err-box" class="err-box hide"></div>
+    </div>
+
+    <div class="subpanel" id="cw-obs-panel">
+      <div class="top">
+        <h3>Yaya Geçidi Gözlem</h3>
+        <span id="cw-obs-status-badge" class="stop-badge st-unlabeled">BEKLENİYOR</span>
+      </div>
+      <div id="cw-obs-mode-note" class="muted" style="font-size:12px;margin-bottom:8px">Yalnızca gözlem (sürüşe müdahale yok)</div>
+      <div class="buttons">
+        <button id="cw-obs-toggle-btn" onclick="toggleCwObs()">Yaya Geçidi Modeli: AÇIK</button>
+        <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:160px">Eşik
+          <input id="cw-obs-thr-rng" type="range" min="0.05" max="0.99" step="0.01" value="0.20" style="flex:1;padding:0;accent-color:var(--accent)" oninput="syncCwObsThr(this.value,false)" onchange="syncCwObsThr(this.value,true)">
+          <input id="cw-obs-thr-num" type="number" min="0.05" max="0.99" step="0.01" value="0.20" style="width:68px;padding:4px 6px" onchange="syncCwObsThr(this.value,true)">
+        </label>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>Tespit / Skor</small><b><span id="cw-obs-count">0</span> · <span id="cw-obs-score">0.00</span></b></div>
+        <div class="stat"><small>Eşik / Yaş</small><b><span id="cw-obs-thr-val">-</span> · <span id="cw-obs-age">-</span></b></div>
+        <div class="stat"><small>Performans</small><b id="cw-obs-perf" style="font-size:12px">-</b></div>
+      </div>
+      <div id="cw-obs-err-box" class="err-box hide"></div>
+    </div>
+  </div>
+
+  <div id="manual-controls">
+    <div class="top"><h2>Manuel Sürüş ve Video Kaydı</h2></div>
+    <p class="muted" style="margin:0 0 10px">W/A/S/D tuşlarını basılı tutarak aracı sürün. Tuş bırakıldığında araç durur.</p>
+    <div class="buttons">
+      <input class="name" id="manual-name" placeholder="Oturum adı">
+      <button class="primary" onclick="act('/record-start',{name:document.querySelector('#manual-name').value})">Video kaydını başlat</button>
+      <button onclick="act('/record-stop')">Kaydı bitir</button>
+    </div>
+    <p id="record" class="badge" style="margin-top:10px"></p>
+  </div>
+</section>
+
+<section id="live-summary" class="panel hide">
+  <div class="top"><h2>Son Kaydedilen Görüntü</h2></div>
+  <div class="camera"><canvas id="last"></canvas></div>
+  <div class="stats">
+    <div class="stat"><small>Toplam</small><b id="total">0</b></div>
+    <div class="stat"><small>OK</small><b id="ok">0</b></div>
+    <div class="stat"><small>Hedef yok</small><b id="nt">0</b></div>
+  </div>
+  <div class="buttons section">
+    <input class="name" id="name" placeholder="Oturum adı">
+    <button class="primary" onclick="act('/live-start',{name:document.querySelector('#name').value})">Oturumu başlat</button>
+    <button onclick="act('/live-finish')">Oturumu bitir</button>
+  </div>
+</section>
+
+<section id="stop-session-panel" class="panel hide">
+  <div class="top"><h2>STOP Oturumları</h2></div>
+  <div class="buttons">
+    <input class="name" id="stop-session-name" placeholder="STOP oturum adı">
+    <label style="display:flex;align-items:center;gap:5px"><input id="stop-session-is-test" type="checkbox" style="width:auto"> Test</label>
+    <button class="primary" onclick="stopCreateSession()">Yeni Oturum</button>
+  </div>
+  <div class="buttons section">
+    <select id="stop-session-select" style="flex:1;min-width:180px" onchange="stopSelectSession(this.value)"></select>
+    <button onclick="stopRefreshSessions(true)">Yenile</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><small>Toplam</small><b id="st-total">0</b></div>
+    <div class="stat"><small>stop</small><b id="st-stop">0</b></div>
+    <div class="stat"><small>negative</small><b id="st-neg">0</b></div>
+    <div class="stat"><small>skip</small><b id="st-skip">0</b></div>
+    <div class="stat"><small>unlabeled</small><b id="st-unl">0</b></div>
+  </div>
+  <div id="stop-error-box" class="err-box hide"></div>
+  <div class="subpanel">
+    <h3>Manuel Sürüş (W/A/S/D)</h3>
+    <div class="fields">
+      <label>Base PWM<input id="stop-base-pwm" type="number" min="0" max="255" value="100" onchange="stopUpdatePwm()"></label>
+      <label>Dönüş PWM<input id="stop-turn-pwm" type="number" min="0" max="255" value="150" onchange="stopUpdatePwm()"></label>
+    </div>
+    <div class="grid">
+      <span></span><button data-stop-drive onpointerdown="stopHoldDir('W',event)" onpointerup="stopReleaseDir()" onpointercancel="stopReleaseDir()" onpointerleave="stopReleaseDir()">İleri (W)</button><span></span>
+      <button data-stop-drive onpointerdown="stopHoldDir('A',event)" onpointerup="stopReleaseDir()" onpointercancel="stopReleaseDir()" onpointerleave="stopReleaseDir()">Sol (A)</button>
+      <button class="danger" onclick="stopAll()">Dur</button>
+      <button data-stop-drive onpointerdown="stopHoldDir('D',event)" onpointerup="stopReleaseDir()" onpointercancel="stopReleaseDir()" onpointerleave="stopReleaseDir()">Sağ (D)</button>
+      <span></span><button data-stop-drive onpointerdown="stopHoldDir('S',event)" onpointerup="stopReleaseDir()" onpointercancel="stopReleaseDir()" onpointerleave="stopReleaseDir()">Geri (S)</button><span></span>
+    </div>
+  </div>
+  <div class="subpanel">
+    <h3>Dışa Aktarım (COCO &amp; ZIP)</h3>
+    <div class="buttons section">
+      <button onclick="stopDownloadZip(true)">Oturum ZIP</button>
+      <button onclick="stopDownloadCoco(true)">Oturum COCO JSON</button>
+      <button class="primary" onclick="stopDownloadZip(false)">Eğitim Havuzu ZIP</button>
+    </div>
+  </div>
+</section>
+
+<section id="cw-session-panel" class="panel hide">
+  <div class="top"><h2>Yaya Geçidi Oturumları</h2></div>
+  <div class="buttons">
+    <input class="name" id="cw-session-name" placeholder="Oturum adı">
+    <select id="cw-session-split" style="min-width:130px">
+      <option value="train">train</option>
+      <option value="validation">validation</option>
+      <option value="test">test</option>
+    </select>
+    <button class="primary" onclick="cwCreateSession()">Yeni Oturum</button>
+  </div>
+  <div class="buttons section">
+    <select id="cw-session-select" style="flex:1;min-width:180px" onchange="cwSelectSession(this.value)"></select>
+    <button onclick="cwRefreshSessions(true)">Yenile</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><small>Toplam</small><b id="cw-total">0</b></div>
+    <div class="stat"><small>crosswalk</small><b id="cw-pos">0</b></div>
+    <div class="stat"><small>stop</small><b id="cw-stop-only">0</b></div>
+    <div class="stat"><small>negative</small><b id="cw-neg">0</b></div>
+    <div class="stat"><small>skip</small><b id="cw-skip">0</b></div>
+    <div class="stat"><small>unlabeled</small><b id="cw-unl">0</b></div>
+  </div>
+  <div id="cw-error-box" class="err-box hide"></div>
+  <div class="subpanel">
+    <div class="top">
+      <h3>Manuel Sürüş (W/A/S/D)</h3>
+      <span id="cw-arm-badge" class="stop-badge st-crosswalk">WASD AKTİF</span>
+    </div>
+    <div class="buttons">
+      <button id="cw-arm-btn" class="primary" onclick="cwSetManualArmed(true)">Sürüşü Aç</button>
+      <button id="cw-disarm-btn" class="danger" onclick="cwSetManualArmed(false)">Kilitle (X)</button>
+    </div>
+    <div class="fields">
+      <label>Base PWM<input id="cw-base-pwm" type="number" min="0" max="255" value="100" onchange="cwUpdatePwm()"></label>
+      <label>Dönüş PWM<input id="cw-turn-pwm" type="number" min="0" max="255" value="150" onchange="cwUpdatePwm()"></label>
+    </div>
+    <div class="grid">
+      <span></span><button data-cw-drive onpointerdown="cwHoldDir('W',event)" onpointerup="cwReleaseDir()" onpointercancel="cwReleaseDir()" onpointerleave="cwReleaseDir()">İleri (W)</button><span></span>
+      <button data-cw-drive onpointerdown="cwHoldDir('A',event)" onpointerup="cwReleaseDir()" onpointercancel="cwReleaseDir()" onpointerleave="cwReleaseDir()">Sol (A)</button>
+      <button class="danger" onclick="stopAll()">Dur (X)</button>
+      <button data-cw-drive onpointerdown="cwHoldDir('D',event)" onpointerup="cwReleaseDir()" onpointercancel="cwReleaseDir()" onpointerleave="cwReleaseDir()">Sağ (D)</button>
+      <span></span><button data-cw-drive onpointerdown="cwHoldDir('S',event)" onpointerup="cwReleaseDir()" onpointercancel="cwReleaseDir()" onpointerleave="cwReleaseDir()">Geri (S)</button><span></span>
+    </div>
+  </div>
+  <div class="subpanel">
+    <h3>Dışa Aktarım (COCO &amp; ZIP)</h3>
+    <div class="buttons section">
+      <button onclick="cwDownloadZip(true)">Oturum ZIP</button>
+      <button onclick="cwDownloadCoco(true)">Oturum COCO</button>
+    </div>
+    <div class="buttons section">
+      <select id="cw-export-split" style="min-width:160px">
+        <option value="">Tüm Bölümler</option>
+        <option value="train">train</option>
+        <option value="validation">validation</option>
+        <option value="test">test</option>
+      </select>
+      <button class="primary" onclick="cwDownloadZip(false)">COCO ZIP İndir</button>
+    </div>
+  </div>
+</section>
+</div>
+
+<div id="auto-extra">
+  <details class="fold" open>
+    <summary><span>Canlı Kontrol Parametreleri ve Model Seçimi</span><span id="cfg-state" class="badge"></span></summary>
+    <div class="fold-body">
+      <div id="cfg-grid" class="cfg-grid"></div>
+      <div class="buttons">
+        <label style="display:grid;gap:4px">Model checkpoint (.pt)
+          <select id="cfg-ckpt" onchange="markCfgDirty()"><option value="checkpoints/lane_kitkatv3_224x128_best.pt">checkpoints/lane_kitkatv3_224x128_best.pt</option></select>
+        </label>
+        <button class="primary" style="align-self:flex-end" onclick="applyAutoConfig()">Uygula</button>
+        <button style="align-self:flex-end" onclick="resetAutoDefaults()">Varsayılanlar</button>
+      </div>
+    </div>
+  </details>
+  <details class="fold">
+    <summary><span>Ham Telemetri (JSON)</span></summary>
+    <div class="fold-body"><pre id="details"></pre></div>
+  </details>
+</div>
+
+<section id="stop-auto-neg-panel" class="panel section hide">
+  <div class="top">
+    <h2>Otonom Sürüşle Negatif Veri Toplama (STOP)</h2>
+    <span id="neg-status-badge" class="stop-badge st-unlabeled">HAZIR</span>
+  </div>
+  <div class="warn-box">Bu modda pistte <b>STOP tabelası bulunmamalıdır</b>. Kaydedilen ham kareler doğrudan <code>negative</code> olarak işaretlenir.</div>
+  <div class="fields">
+    <label>Oturum adı<input class="name" id="neg-session-name" placeholder="otonom_negatif_1"></label>
+    <label>Veri türü
+      <select id="neg-data-type" style="min-width:190px">
+        <option value="negative">STOP yok / negative</option>
+      </select>
+    </label>
+    <label>Hedef kare<input id="neg-target" type="number" min="1" max="5000" value="400"></label>
+    <label>Aralık (sn)<input id="neg-interval" type="number" min="0.2" max="60" step="0.1" value="1.0"></label>
+    <label style="display:flex;align-items:center;gap:6px;align-self:flex-end;padding-bottom:6px"><input id="neg-is-test" type="checkbox" style="width:auto"> Test oturumu</label>
+  </div>
+  <div class="buttons">
+    <button id="neg-start-btn" class="primary" onclick="stopNegStart()">Negatif Kaydı Başlat</button>
+    <button id="neg-stop-btn" class="danger" onclick="stopNegStop()">Durdur (X)</button>
+    <div class="stat"><small>Kaydedilen / Hedef</small><b id="neg-counter">0 / 400</b></div>
+    <div class="stat"><small>Süre</small><b id="neg-elapsed">0.0 sn</b></div>
+  </div>
+  <div id="neg-msg" class="section badge"></div>
+  <div id="neg-err" class="err-box hide"></div>
+</section>
+
+<section id="stop-labeler-panel" class="panel section hide">
+  <div class="top">
+    <h2>STOP Kare Etiketleme</h2>
+    <div class="buttons">
+      <span id="stop-frame-counter" class="badge">Kare 0 / 0</span>
+      <span id="stop-frame-status" class="stop-badge st-unlabeled">unlabeled</span>
+      <span id="stop-frame-res" class="muted"></span>
+    </div>
+  </div>
+  <div class="buttons">
+    <button onclick="stopPrevFrame()">Önceki</button>
+    <button onclick="stopNextFrame()">Sonraki</button>
+    <button onclick="stopLabelerUndoBox()">Son Kutuyu Sil</button>
+    <button onclick="stopLabelerClearBoxes()">Temizle</button>
+    <button id="stop-save-btn" class="primary" onclick="stopSaveCurrent('stop')">Kaydet (stop)</button>
+    <button onclick="stopSaveCurrent('negative')">Negatif</button>
+    <button onclick="stopSaveCurrent('skip')">Geç (skip)</button>
+  </div>
+  <div class="stop-canvas-wrap"><canvas id="stop-canvas"></canvas></div>
+  <div id="stop-bulk-bar" class="subpanel">
+    <div class="top">
+      <h3>Kare Listesi ve Toplu İşlem</h3>
+      <span id="stop-bulk-summary" class="muted"></span>
+    </div>
+    <div class="buttons">
+      <button onclick="stopSelectAllChips(true)">Tümünü Seç</button>
+      <button onclick="stopSelectAllChips(false)">Seçimi Temizle</button>
+      <button onclick="stopBulkStatus('skip')">Seçilenleri skip Yap</button>
+      <button onclick="stopBulkStatus('negative')">Seçilenleri negative Yap</button>
+    </div>
+    <div id="stop-frame-chips" class="chip-grid"></div>
+  </div>
+</section>
+
+<section id="cw-auto-neg-panel" class="panel section hide">
+  <div class="top">
+    <h2>Otonom Sürüşle Negatif Veri Toplama (Yaya Geçidi)</h2>
+    <span id="cw-neg-status-badge" class="stop-badge st-unlabeled">HAZIR</span>
+  </div>
+  <div class="warn-box">Bu modda pistten <b>yaya geçidini kaldırın</b>. Kaydedilen ham kareler <code>negative</code> olarak işaretlenir.</div>
+  <div class="fields">
+    <label>Oturum adı<input class="name" id="cw-neg-session-name" placeholder="yaya_negatif_1"></label>
+    <label>Bölüm
+      <select id="cw-neg-split" style="min-width:140px">
+        <option value="train">train</option>
+        <option value="validation">validation</option>
+        <option value="test">test</option>
+      </select>
+    </label>
+    <label>Hedef kare<input id="cw-neg-target" type="number" min="1" max="5000" value="400"></label>
+    <label>Aralık (sn)<input id="cw-neg-interval" type="number" min="0.2" max="60" step="0.1" value="1.0"></label>
+  </div>
+  <div class="buttons">
+    <button id="cw-neg-start-btn" class="primary" onclick="cwNegStart()">Negatif Kaydı Başlat</button>
+    <button id="cw-neg-stop-btn" class="danger" onclick="cwNegStop()">Durdur (X)</button>
+    <div class="stat"><small>Kaydedilen / Hedef</small><b id="cw-neg-counter">0 / 400</b></div>
+    <div class="stat"><small>Süre</small><b id="cw-neg-elapsed">0.0 sn</b></div>
+  </div>
+  <div id="cw-neg-msg" class="section badge"></div>
+  <div id="cw-neg-err" class="err-box hide"></div>
+</section>
+
+<section id="cw-labeler-panel" class="panel section hide">
+  <div class="top">
+    <h2>Yaya Geçidi Kare Etiketleme</h2>
+    <div class="buttons">
+      <span id="cw-frame-counter" class="badge">Kare 0 / 0</span>
+      <span id="cw-frame-status" class="stop-badge st-unlabeled">unlabeled</span>
+      <span id="cw-frame-res" class="muted"></span>
+    </div>
+  </div>
+  <div class="buttons">
+    <button onclick="cwPrevFrame()">Önceki</button>
+    <button onclick="cwNextFrame()">Sonraki</button>
+    <button id="cw-cls-crosswalk" class="primary" onclick="cwSetDrawClass('crosswalk')">Sınıf: crosswalk</button>
+    <button id="cw-cls-stop" onclick="cwSetDrawClass('stop')">Sınıf: stop</button>
+    <button id="cw-zoom-btn" onclick="cwToggleZoom()">Yakınlaştır (2x)</button>
+    <button onclick="cwLabelerDeleteSelected()">Seçili Kutuyu Sil</button>
+    <button onclick="cwLabelerUndoBox()">Son Kutuyu Sil</button>
+    <button onclick="cwLabelerClearBoxes()">Temizle</button>
+  </div>
+  <div class="buttons section">
+    <button id="cw-save-btn" class="primary" onclick="cwSaveCurrent('crosswalk')">Kaydet (crosswalk)</button>
+    <button id="cw-save-stop-btn" onclick="cwSaveCurrent('stop')">Kaydet (yalnızca stop)</button>
+    <button onclick="cwSaveCurrent('negative')">Negatif</button>
+    <button onclick="cwSaveCurrent('skip')">Geç (skip)</button>
+  </div>
+  <div id="cw-canvas-wrap" class="cw-canvas-wrap"><canvas id="cw-canvas"></canvas></div>
+  <div id="cw-bulk-bar" class="subpanel">
+    <div class="top">
+      <h3>Kare Listesi ve Toplu İşlem</h3>
+      <span id="cw-bulk-summary" class="muted"></span>
+    </div>
+    <div class="buttons">
+      <button onclick="cwSelectAllChips(true)">Tümünü Seç</button>
+      <button onclick="cwSelectAllChips(false)">Seçimi Temizle</button>
+      <button onclick="cwBulkStatus('skip')">Seçilenleri skip Yap</button>
+      <button onclick="cwBulkStatus('negative')">Seçilenleri negative Yap</button>
+    </div>
+    <div id="cw-frame-chips" class="chip-grid"></div>
+  </div>
+</section>
+
+<section id="live-controls" class="panel section hide">
+  <div class="top"><h2>Hassas Konumlandırma</h2></div>
+  <div class="fields">
+    <label>Süre (ms)<input id="duration" type="number" min="20" max="1000" value="100"></label>
+    <label>İleri / geri PWM<input id="pwm" type="number" min="0" max="255" value="65"></label>
+    <label>Dönüş PWM<input id="turn" type="number" min="0" max="255" value="65"></label>
+    <label>Bekleme (ms)<input id="settle" type="number" min="0" max="5000" value="300"></label>
+  </div>
+  <div class="buttons">
+    <small>Hazır süre:</small>
+    <button onclick="preset(50)">50 ms</button>
+    <button onclick="preset(100)">100 ms</button>
+    <button onclick="preset(200)">200 ms</button>
+    <button onclick="preset(500)">500 ms</button>
+  </div>
+  <div class="grid section">
+    <span></span><button data-jog onclick="jog('forward')">İleri</button><span></span>
+    <button data-jog onclick="jog('left')">Sol</button>
+    <button class="danger" onclick="stopAll()">Dur</button>
+    <button data-jog onclick="jog('right')">Sağ</button>
+    <span></span><button data-jog onclick="jog('back')">Geri</button><span></span>
+  </div>
+  <div class="subpanel">
+    <h3>Sol viraj testi (1 sn)</h3>
+    <div class="buttons section">
+      <button data-jog onclick="jog('test_left_zero')">0 / 150</button>
+      <button data-jog onclick="jog('test_left_reverse')">-20 / 150</button>
+    </div>
+  </div>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s), token=location.hash.slice(1)||localStorage.getItem('rc-token')||'';if(token)localStorage.setItem('rc-token',token);history.replaceState(null,'',location.pathname);let mode='auto',epoch=0,held=null,seq=Date.now()*1000,shown=null,hover=null,busy=false,liveActive=false,preview=null,lastUrl=null,cfgDirty=false,lastCfgKey='',lastCkptsKey='';const view=$('#view'),overlay=$('#overlay'),last=$('#last');
+const CFG_FIELDS=[
+['base_pwm','Düz hız (base_pwm)',0,255,1,62,true],
+['turn_boost','Viraj dış ek güç (turn_boost)',0,255,1,85,true],
+['turn_pwm_cap','Viraj dış teker tavan (turn_pwm_cap)',1,255,1,210,true],
+['kp','Dönüş kazancı (kp)',0,15,0.1,8.5,false],
+['kd','Sönümleme (kd)',0,10,0.1,1.2,false],
+['ema_alpha','Yumuşatma (ema_alpha)',0.05,1,0.05,0.55,false],
+['deadband','Düz tolerans (deadband)',0,0.25,0.01,0.06,false],
+['corner_slowdown','Viraj yavaşlatma (corner_slowdown)',0,1,0.02,0.0,false],
+['min_corner_scale','Viraj min çarpan (min_corner_scale)',0.1,1,0.05,0.6,false],
+['min_outer_pwm','Dış teker alt sınır (min_outer_pwm)',0,255,1,145,true],
+['min_inner_pwm','İç teker alt sınır (min_inner_pwm)',-120,255,1,-80,true]
+];
+function buildCfgGrid(){let g=$('#cfg-grid');g.innerHTML=CFG_FIELDS.map(([k,lbl,mn,mx,st,def])=>`<div class="cfg-item"><label for="cfg-${k}"><span>${lbl}</span><small>${mn}–${mx}</small></label><div class="cfg-row"><input id="rng-${k}" type="range" min="${mn}" max="${mx}" step="${st}" value="${def}" oninput="syncPair('${k}',this.value)"><input id="cfg-${k}" type="number" min="${mn}" max="${mx}" step="${st}" value="${def}" oninput="syncPair('${k}',this.value)"></div></div>`).join('')}
+buildCfgGrid();
+function markCfgDirty(){cfgDirty=true;$('#cfg-state').textContent='Değişiklik bekliyor (Uygula)'}
+function syncPair(k,v){$('#rng-'+k).value=v;$('#cfg-'+k).value=v;markCfgDirty()}
+function syncAutoConfig(s){let list=s.checkpoints;if(Array.isArray(list)){let ck=JSON.stringify(list);if(ck!==lastCkptsKey){lastCkptsKey=ck;let sel=$('#cfg-ckpt'),prev=sel.value;sel.innerHTML=list.map(p=>`<option value="${p}">${p}</option>`).join('');if(prev&&list.includes(prev))sel.value=prev}}let cfg=s.auto_config;if(!cfg)return;if(!cfgDirty){let key=JSON.stringify(cfg);if(key!==lastCfgKey){lastCfgKey=key;for(const [k,,,,,,,isInt] of CFG_FIELDS){if(cfg[k]===undefined)continue;let val=isInt?String(Math.round(cfg[k])):String(cfg[k]);$('#cfg-'+k).value=val;$('#rng-'+k).value=val}if(cfg.ckpt)$('#cfg-ckpt').value=cfg.ckpt}}if(s.ckpt_loading)$('#cfg-state').textContent='Model yükleniyor…';else if(s.ckpt_error)$('#cfg-state').textContent='Model hatası: '+s.ckpt_error;else if(!cfgDirty)$('#cfg-state').textContent='Etkin · '+(cfg.ckpt||'').split('/').pop()}
+async function applyAutoConfig(){let payload={ckpt:$('#cfg-ckpt').value};for(const [k,lbl,mn,mx,,,isInt] of CFG_FIELDS){let v=Number($('#cfg-'+k).value);if(!Number.isFinite(v)||v<mn||v>mx){$('#message').textContent=lbl+' aralık dışında ('+mn+'–'+mx+').';return}payload[k]=isInt?Math.round(v):v}try{let s=await call('/auto-config',payload);cfgDirty=false;lastCfgKey='';syncAutoConfig(s);$('#message').textContent='Kontrol parametreleri uygulandı.'}catch(e){$('#message').textContent=e.message}}
+async function resetAutoDefaults(){for(const [k,,,,,def] of CFG_FIELDS){$('#cfg-'+k).value=def;$('#rng-'+k).value=def}$('#cfg-ckpt').value='checkpoints/lane_kitkatv3_224x128_best.pt';markCfgDirty();await applyAutoConfig()}
+async function call(path,body={}){let r=await fetch(path,{method:'POST',headers:{'X-RC-Token':token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});if(!r.ok){let msg='İşlem kabul edilmedi ('+r.status+')';try{let d=await r.json();if(d&&d.error)msg=d.error}catch(_){}throw Error(msg)}return r.json()}
+async function act(path,body){try{await call(path,body);await heartbeat()}catch(e){$('#message').textContent=e.message}}
+async function setMode(m){held=null;shown=null;uiMode=m;if(m!=='stop'&&stopFrozen){await stopFreezeCancel()}if(m!=='crosswalk'&&cwFrozen){await cwFreezeCancel()}await act('/mode',{mode:m});if(m==='stop'){await stopRefreshSessions(true)}if(m==='crosswalk'){await cwRefreshSessions(true)}}
+function stopAll(){held=null;shown=null;act('/stop')}
+function preset(n){$('#duration').value=n}async function jog(direction){if(busy)return;busy=true;shown=null;try{await call('/jog',{direction,duration:+$('#duration').value,pwm:+$('#pwm').value,turn_pwm:+$('#turn').value,settle_ms:+$('#settle').value,seq:++seq,epoch});await heartbeat()}catch(e){$('#message').textContent=e.message}finally{busy=false}}
+
+let uiMode='auto',stopSessionId=null,stopSessionData=null,stopFrameIdx=0,stopEditBoxes=[],stopLabelImg=null,stopLabelDrag=null;
+let stopFrozen=null,stopFreezeBoxes=[],stopFreezeDrag=null,stopSessionsLoaded=false,stopLastTotal=-1,stopSelectedIds=new Set();
+let cwSessionId=null,cwSessionData=null,cwFrameIdx=0,cwEditBoxes=[],cwLabelImg=null,cwLabelSel=-1,cwLabelInteract=null;
+let cwFrozen=null,cwFreezeBoxes=[],cwFreezeSel=-1,cwFreezeInteract=null,cwSessionsLoaded=false,cwLastTotal=-1,cwSelectedIds=new Set();
+let cwDrawClass='crosswalk',cwZoomed=false,cwManualArmed=false;
+let obsEnabledState=true,obsActionState=true,obsThrDirty=false;
+let cwObsEnabledState=true,cwObsThrDirty=false;
+
+async function toggleStopObs(){
+  try{
+    let r=await call('/stop-obs-config',{enabled:!obsEnabledState});
+    if(r&&r.stop_obs)syncStopObsUI({stop_obs:r.stop_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function toggleStopAction(){
+  try{
+    let r=await call('/stop-obs-config',{action_enabled:!obsActionState});
+    if(r&&r.stop_obs)syncStopObsUI({stop_obs:r.stop_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function setStopHold(v){
+  try{
+    let r=await call('/stop-obs-config',{hold_sec:Number(v||0)});
+    if(r&&r.stop_obs)syncStopObsUI({stop_obs:r.stop_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function syncObsThr(v,commit){
+  let f=Math.max(0.05,Math.min(0.99,Number(v||0.5)));
+  $('#obs-thr-rng').value=f.toFixed(2);
+  $('#obs-thr-num').value=f.toFixed(2);
+  obsThrDirty=!commit;
+  if(commit){
+    try{
+      let r=await call('/stop-obs-config',{display_thresh:Number(f.toFixed(3))});
+      obsThrDirty=false;
+      if(r&&r.stop_obs)syncStopObsUI({stop_obs:r.stop_obs});
+    }catch(e){$('#message').textContent=e.message}
+  }
+}
+function syncStopObsUI(details){
+  if(!details)return;
+  let laneDev=details.lane_device||'-', laneGpu=(details.lane_gpu_ms!==undefined?details.lane_gpu_ms+'ms':'-'), laneFps=(details.fps!==undefined?details.fps+' FPS':'-');
+  $('#obs-lane-perf').textContent=laneDev+' · '+laneGpu+' · '+laneFps;
+  let o=details.stop_obs;
+  if(!o)return;
+  obsEnabledState=!!o.enabled;
+  let btn=$('#obs-toggle-btn');
+  btn.textContent=obsEnabledState?'STOP Modeli: AÇIK':'STOP Modeli: KAPALI';
+  btn.classList.toggle('primary',obsEnabledState);
+  let ac=o.action_config||{};
+  obsActionState=!!ac.enabled;
+  let abtn=$('#obs-action-btn');
+  abtn.textContent=obsActionState?"STOP'ta Durma: AÇIK":"STOP'ta Durma: KAPALI";
+  abtn.classList.toggle('danger',obsActionState);
+  if(ac.hold_sec!==undefined){
+    let hs=String(Math.round(ac.hold_sec));
+    if(['0','3','5'].includes(hs))$('#obs-hold-sel').value=hs;
+  }
+  if(o.mode_note)$('#obs-mode-note').textContent=o.mode_note;
+  let ad=o.action_decision||{};
+  let stMap={OFF:'GÖZLEM',ARMED:'HAZIR',STOPPED_LATCH:'STOP DURDU (START bekle)',HOLDING:'BEKLEME ('+(ad.hold_remaining_s||0)+'s)',COOLDOWN:'SOĞUMA ('+(ad.cooldown_remaining_s||0)+'s)'};
+  $('#obs-act-state').textContent=stMap[ad.state]||ad.state||'HAZIR';
+  let badge=$('#obs-status-badge');
+  badge.className='stop-badge '+(o.status==='detected'?'st-stop':o.status==='no_detection'?'st-negative':o.status==='error'?'st-skip':'st-unlabeled');
+  badge.textContent=o.status==='detected'?'TESPİT VAR':o.status==='no_detection'?'TESPİT YOK':o.status==='error'?'HATA':'MODEL KAPALI';
+  $('#obs-count').textContent=String(o.count||0);
+  $('#obs-score').textContent=Number(o.max_score||0).toFixed(2);
+  $('#obs-thr-val').textContent=o.display_thresh!==undefined?Number(o.display_thresh).toFixed(2):'-';
+  $('#obs-age').textContent=(o.age_ms!==null&&o.age_ms!==undefined)?(Math.round(o.age_ms)+' ms'):'-';
+  $('#obs-sign-perf').textContent=(o.device||'-')+' ('+(o.dtype||'fp32')+') · '+(o.gpu_ms!==undefined?o.gpu_ms+'ms':'-')+' · '+(o.fps!==undefined?o.fps+' FPS':'-');
+  if(!obsThrDirty&&o.display_thresh!==undefined){
+    $('#obs-thr-rng').value=Number(o.display_thresh).toFixed(2);
+    $('#obs-thr-num').value=Number(o.display_thresh).toFixed(2);
+  }
+  let eb=$('#obs-err-box');
+  if(o.error){eb.textContent='STOP Modül Hatası: '+o.error;eb.classList.remove('hide')}else{eb.classList.add('hide')}
+}
+
+async function toggleCwObs(){
+  try{
+    let r=await call('/crosswalk-obs-config',{enabled:!cwObsEnabledState});
+    if(r&&r.crosswalk_obs)syncCwObsUI({crosswalk_obs:r.crosswalk_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function syncCwObsThr(v,commit){
+  let f=Math.max(0.05,Math.min(0.99,Number(v||0.20)));
+  $('#cw-obs-thr-rng').value=f.toFixed(2);
+  $('#cw-obs-thr-num').value=f.toFixed(2);
+  cwObsThrDirty=!commit;
+  if(commit){
+    try{
+      let r=await call('/crosswalk-obs-config',{display_thresh:Number(f.toFixed(3))});
+      cwObsThrDirty=false;
+      if(r&&r.crosswalk_obs)syncCwObsUI({crosswalk_obs:r.crosswalk_obs});
+    }catch(e){$('#message').textContent=e.message}
+  }
+}
+function syncCwObsUI(details){
+  if(!details)return;
+  let o=details.crosswalk_obs;
+  if(!o)return;
+  cwObsEnabledState=!!o.enabled;
+  let btn=$('#cw-obs-toggle-btn');
+  btn.textContent=cwObsEnabledState?'Yaya Geçidi Modeli: AÇIK':'Yaya Geçidi Modeli: KAPALI';
+  btn.classList.toggle('primary',cwObsEnabledState);
+  if(o.mode_note)$('#cw-obs-mode-note').textContent=o.mode_note;
+  let badge=$('#cw-obs-status-badge');
+  badge.className='stop-badge '+(o.status==='detected'?'st-stop':o.status==='no_detection'?'st-negative':o.status==='error'?'st-skip':'st-unlabeled');
+  badge.textContent=o.status==='detected'?'YAYA GEÇİDİ':o.status==='no_detection'?'TESPİT YOK':o.status==='error'?'HATA':'MODEL KAPALI';
+  $('#cw-obs-count').textContent=String(o.count||0);
+  $('#cw-obs-score').textContent=Number(o.max_score||0).toFixed(2);
+  $('#cw-obs-thr-val').textContent=o.display_thresh!==undefined?Number(o.display_thresh).toFixed(2):'-';
+  $('#cw-obs-age').textContent=(o.age_ms!==null&&o.age_ms!==undefined)?(Math.round(o.age_ms)+' ms'):'-';
+  $('#cw-obs-perf').textContent=(o.device||'-')+' ('+(o.dtype||'fp32')+') · '+(o.gpu_ms!==undefined?o.gpu_ms+'ms':'-')+' / '+(o.total_ms!==undefined?o.total_ms+'ms':'-')+' · '+(o.fps!==undefined?o.fps+' FPS':'-');
+  if(!cwObsThrDirty&&o.display_thresh!==undefined){
+    $('#cw-obs-thr-rng').value=Number(o.display_thresh).toFixed(2);
+    $('#cw-obs-thr-num').value=Number(o.display_thresh).toFixed(2);
+  }
+  let eb=$('#cw-obs-err-box');
+  if(o.error){eb.textContent='Yaya Geçidi Modül Hatası: '+o.error;eb.classList.remove('hide')}else{eb.classList.add('hide')}
+}
+
+async function heartbeat(){try{let s=await call('/heartbeat');mode=s.mode;epoch=s.epoch;liveActive=s.live_active;
+if(s.stop_neg_active){uiMode='stop'}else if(s.cw_neg_active){uiMode='crosswalk'}else if(mode!=='auto'||(uiMode!=='stop'&&uiMode!=='crosswalk')){uiMode=mode}
+let activeView=uiMode;
+$('#status').textContent=(s.stop_neg_active?'Otonom Negatif Toplama':s.cw_neg_active?'Otonom Yaya Negatif Toplama':activeView==='auto'?'Otonom':activeView==='dataset'?'Manuel video':activeView==='stop'?'STOP Veri Toplama':activeView==='crosswalk'?'Yaya Geçidi Veri Toplama':'Canlı etiketleme')+' · '+(s.running?'SÜRÜŞTE':s.live_busy?'HAREKET EDİYOR':s.live_settling?'GÖRÜNTÜ SABİTLENİYOR':(activeView==='crosswalk'&&s.cw_manual_armed)?'MANUEL SÜRÜŞ AÇIK':'DURDURULDU');$('#camera-state').textContent=(stopFrozen||cwFrozen)?'Donduruldu (Etiketleme)':s.live_busy?'Hareket':s.live_settling?'Bekleniyor':'Hazır';for(const m of ['auto','dataset','live','stop','crosswalk'])$('#mode-'+m).classList.toggle('selected',activeView===m);$('#total').textContent=s.live_total;$('#ok').textContent=s.live_ok;$('#nt').textContent=s.live_no_target;$('#details').textContent=JSON.stringify(s.details,null,2);let pwmTxt=s.running?(s.details?.sent||s.details?.sent_pwm||s.details?.computed||'X'):'X';$('#live-pwm').textContent=pwmTxt;$('#live-pwm-meta').textContent=(s.details?.direction||'DURDU')+(typeof s.details?.speed_scale==='number'?' · hız %'+Math.round(s.details.speed_scale*100):'')+(s.details?.checkpoint?' · '+s.details.checkpoint:'');syncAutoConfig(s);syncStopObsUI(s.details);syncCwObsUI(s.details);$('#record').textContent=(s.recording?'Kayıt açık':'Kayıt kapalı')+' · '+s.frames+' kare';
+$('#live-controls').classList.toggle('hide',activeView!=='live');
+$('#live-summary').classList.toggle('hide',activeView!=='live');
+$('#live-label-controls').classList.toggle('hide',activeView!=='live');
+$('#live-help').classList.toggle('hide',activeView!=='live');
+$('#stop-live-controls').classList.toggle('hide',activeView!=='stop');
+$('#stop-session-panel').classList.toggle('hide',activeView!=='stop');
+$('#stop-auto-neg-panel').classList.toggle('hide',activeView!=='stop');
+$('#stop-labeler-panel').classList.toggle('hide',activeView!=='stop');
+$('#cw-live-controls').classList.toggle('hide',activeView!=='crosswalk');
+$('#cw-session-panel').classList.toggle('hide',activeView!=='crosswalk');
+$('#cw-auto-neg-panel').classList.toggle('hide',activeView!=='crosswalk');
+$('#cw-labeler-panel').classList.toggle('hide',activeView!=='crosswalk');
+$('#other').classList.toggle('hide',activeView==='live'||activeView==='stop'||activeView==='crosswalk');
+$('#auto-controls').classList.toggle('hide',activeView!=='auto');
+$('#auto-extra').classList.toggle('hide',activeView!=='auto');
+$('#manual-controls').classList.toggle('hide',activeView!=='dataset');
+$('#rec-pill').classList.toggle('hide',!(s.recording||s.details?.auto_recording));
+document.querySelectorAll('[data-jog]').forEach(b=>b.disabled=!!s.live_busy);
+if(s.live_busy||s.live_settling)shown=null;
+if(activeView==='stop'){
+  if(!stopSessionsLoaded){stopSessionsLoaded=true;stopRefreshSessions(true)}
+  syncStopHeartbeat(s);
+  syncStopNegHeartbeat(s);
+}
+if(activeView==='crosswalk'){
+  if(!cwSessionsLoaded){cwSessionsLoaded=true;cwRefreshSessions(true)}
+  syncCwHeartbeat(s);
+  syncCwNegHeartbeat(s);
+}else{
+  cwManualArmed=false;
+}
+}catch(e){$('#status').textContent='Bağlantı yok veya anahtar hatalı';shown=null}}
+
+function syncStopHeartbeat(s){
+  let c=s.stop_counts||{total:0,stop:0,negative:0,skip:0,unlabeled:0};
+  $('#st-total').textContent=c.total;
+  $('#st-stop').textContent=c.stop;
+  $('#st-neg').textContent=c.negative;
+  $('#st-skip').textContent=c.skip;
+  $('#st-unl').textContent=c.unlabeled;
+  let eb=$('#stop-error-box');
+  if(s.stop_error){eb.textContent='Hata: '+s.stop_error;eb.classList.remove('hide')}else{eb.classList.add('hide')}
+  let ab=$('#stop-auto-badge');
+  ab.textContent=s.stop_auto_enabled?('Otomatik: AÇIK ('+s.stop_auto_interval+' sn)'):'Otomatik: KAPALI';
+  $('#stop-auto-start').disabled=!!s.stop_auto_enabled;
+  $('#stop-auto-stop').disabled=!s.stop_auto_enabled;
+  if(s.stop_session_id&&s.stop_session_id!==stopSessionId){
+    stopSessionId=s.stop_session_id;
+    stopLoadSession(stopSessionId,false);
+  }else if(s.stop_session_id&&s.stop_session_id===stopSessionId&&c.total!==stopLastTotal){
+    stopLastTotal=c.total;
+    stopLoadSession(stopSessionId,true);
+  }
+  document.querySelectorAll('[data-stop-drive]').forEach(b=>b.disabled=!!stopFrozen);
+}
+
+function stopPwmValues(){
+  let b=Math.max(0,Math.min(255,Math.round(Number($('#stop-base-pwm').value||100))));
+  let t=Math.max(0,Math.min(255,Math.round(Number($('#stop-turn-pwm').value||150))));
+  return {base_pwm:b,turn_pwm:t};
+}
+async function stopUpdatePwm(){
+  let vals=stopPwmValues();
+  $('#stop-base-pwm').value=vals.base_pwm;
+  $('#stop-turn-pwm').value=vals.turn_pwm;
+  try{await call('/stop-manual-pwm',vals)}catch(e){$('#message').textContent=e.message}
+}
+function stopHoldDir(dir,e){
+  if(e)e.preventDefault();
+  if(mode!=='stop'||stopFrozen)return;
+  if(held!==dir){held=dir;move(dir)}
+}
+function stopReleaseDir(){
+  if(held){held=null;move('X')}
+}
+
+function stopPointInOrig(e,canvas,origW,origH){
+  let r=canvas.getBoundingClientRect();
+  let x=Math.max(0,Math.min(origW,(e.clientX-r.left)*origW/r.width));
+  let y=Math.max(0,Math.min(origH,(e.clientY-r.top)*origH/r.height));
+  return {x:Math.round(x*100)/100,y:Math.round(y*100)/100};
+}
+
+function stopRectFromDrag(drag){
+  let x=Math.min(drag.x1,drag.x2),y=Math.min(drag.y1,drag.y2);
+  let w=Math.abs(drag.x2-drag.x1),h=Math.abs(drag.y2-drag.y1);
+  return {class:'stop',x:Math.round(x*100)/100,y:Math.round(y*100)/100,w:Math.round(w*100)/100,h:Math.round(h*100)/100};
+}
+
+function drawBoxesOnCtx(ctx,boxes,drag,origW,origH,canvasW,canvasH){
+  let sx=canvasW/origW, sy=canvasH/origH;
+  ctx.lineWidth=2.5;
+  ctx.font='bold 13px system-ui,sans-serif';
+  for(let i=0;i<boxes.length;i++){
+    let b=boxes[i];
+    let rx=b.x*sx, ry=b.y*sy, rw=b.w*sx, rh=b.h*sy;
+    ctx.strokeStyle='#4ef59b';
+    ctx.fillStyle='rgba(78,245,155,0.14)';
+    ctx.fillRect(rx,ry,rw,rh);
+    ctx.strokeRect(rx,ry,rw,rh);
+    let lbl='stop #'+(i+1);
+    let tw=ctx.measureText(lbl).width+10;
+    let ly=Math.max(18,ry);
+    ctx.fillStyle='#145232';
+    ctx.fillRect(rx,ly-18,tw,18);
+    ctx.fillStyle='#d6ffea';
+    ctx.fillText(lbl,rx+5,ly-5);
+  }
+  if(drag){
+    let r=stopRectFromDrag(drag);
+    ctx.strokeStyle='#ffd447';
+    ctx.setLineDash([6,4]);
+    ctx.strokeRect(r.x*sx,r.y*sy,r.w*sx,r.h*sy);
+    ctx.setLineDash([]);
+  }
+}
+
+function drawOverlay(){
+  let c=overlay.getContext('2d');
+  c.clearRect(0,0,overlay.width,overlay.height);
+  if(mode==='stop'&&stopFrozen){
+    drawBoxesOnCtx(c,stopFreezeBoxes,stopFreezeDrag,stopFrozen.w,stopFrozen.h,overlay.width,overlay.height);
+    return;
+  }
+  if(mode==='crosswalk'&&cwFrozen){
+    let dragBox=(cwFreezeInteract&&cwFreezeInteract.type==='draw')?cwRectFromDrag(cwFreezeInteract):null;
+    drawCwBoxesOnCtx(c,cwFreezeBoxes,cwFreezeSel,dragBox,cwFrozen.w,cwFrozen.h,overlay.width,overlay.height);
+    return;
+  }
+  if(mode!=='live')return;
+  if($('#line').checked){c.strokeStyle='#f8dd55';c.setLineDash([10,8]);c.lineWidth=2;c.beginPath();c.moveTo(0,overlay.height*.6);c.lineTo(overlay.width,overlay.height*.6);c.stroke();c.setLineDash([])}
+  if(hover){c.strokeStyle='#fff';c.lineWidth=2;c.beginPath();c.moveTo(hover.x-12,hover.y);c.lineTo(hover.x+12,hover.y);c.moveTo(hover.x,hover.y-12);c.lineTo(hover.x,hover.y+12);c.stroke()}
+}
+function coords(e){let r=overlay.getBoundingClientRect();return{x:Math.max(0,Math.min(overlay.width-1,Math.floor((e.clientX-r.left)*overlay.width/r.width))),y:Math.max(0,Math.min(overlay.height-1,Math.floor((e.clientY-r.top)*overlay.height/r.height)))}}
+
+overlay.onpointerdown=e=>{
+  if(mode==='stop'&&stopFrozen){
+    overlay.setPointerCapture(e.pointerId);
+    let pt=stopPointInOrig(e,overlay,stopFrozen.w,stopFrozen.h);
+    stopFreezeDrag={x1:pt.x,y1:pt.y,x2:pt.x,y2:pt.y};
+    drawOverlay();
+    return;
+  }
+  if(mode==='crosswalk'&&cwFrozen){
+    overlay.setPointerCapture(e.pointerId);
+    let pt=stopPointInOrig(e,overlay,cwFrozen.w,cwFrozen.h);
+    let res=cwBeginBoxInteract(pt,cwFreezeBoxes,cwFreezeSel,cwFrozen.w,cwFrozen.h,overlay);
+    cwFreezeSel=res.sel;cwFreezeInteract=res.interact;
+    drawOverlay();
+  }
+};
+overlay.onpointermove=e=>{
+  if(mode==='stop'&&stopFrozen&&stopFreezeDrag){
+    let pt=stopPointInOrig(e,overlay,stopFrozen.w,stopFrozen.h);
+    stopFreezeDrag.x2=pt.x;stopFreezeDrag.y2=pt.y;
+    drawOverlay();
+    return;
+  }
+  if(mode==='crosswalk'&&cwFrozen&&cwFreezeInteract){
+    let pt=stopPointInOrig(e,overlay,cwFrozen.w,cwFrozen.h);
+    cwUpdateBoxInteract(pt,cwFreezeBoxes,cwFreezeInteract,cwFrozen.w,cwFrozen.h);
+    drawOverlay();
+    return;
+  }
+  if(mode==='live'){hover=coords(e);drawOverlay()}
+};
+overlay.onpointerup=e=>{
+  if(mode==='stop'&&stopFrozen&&stopFreezeDrag){
+    let pt=stopPointInOrig(e,overlay,stopFrozen.w,stopFrozen.h);
+    stopFreezeDrag.x2=pt.x;stopFreezeDrag.y2=pt.y;
+    let box=stopRectFromDrag(stopFreezeDrag);
+    stopFreezeDrag=null;
+    if(box.w>=2&&box.h>=2){stopFreezeBoxes.push(box)}
+    $('#stop-freeze-save-btn').disabled=(stopFreezeBoxes.length===0);
+    drawOverlay();
+    return;
+  }
+  if(mode==='crosswalk'&&cwFrozen&&cwFreezeInteract){
+    let pt=stopPointInOrig(e,overlay,cwFrozen.w,cwFrozen.h);
+    cwFreezeSel=cwEndBoxInteract(pt,cwFreezeBoxes,cwFreezeSel,cwFreezeInteract,cwFrozen.w,cwFrozen.h);
+    cwFreezeInteract=null;
+    cwSyncFreezeSaveBtn();
+    drawOverlay();
+  }
+};
+overlay.onmouseleave=()=>{if(mode==='live'){hover=null;drawOverlay()}};
+$('#line').onchange=drawOverlay;
+overlay.onclick=e=>{if(mode==='live')labelFrame('ok',coords(e))};
+
+async function stopCreateSession(){
+  let name=$('#stop-session-name').value.trim();
+  let is_test=$('#stop-session-is-test').checked;
+  try{
+    let res=await call('/stop-session-create',{name,is_test});
+    stopSessionId=res.session.session_id;
+    stopLastTotal=0;
+    $('#message').textContent='Yeni STOP oturumu açıldı: '+res.session.name+' ('+stopSessionId+')';
+    await stopRefreshSessions(false);
+    await stopLoadSession(stopSessionId,false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopRefreshSessions(autoSelect){
+  try{
+    let res=await call('/stop-sessions',{});
+    let list=res.sessions||[];
+    let sel=$('#stop-session-select');
+    if(list.length===0){
+      sel.innerHTML='<option value="">Henüz oturum yok</option>';
+      return;
+    }
+    sel.innerHTML=list.map(s=>`<option value="${s.session_id}">${s.is_test?'[TEST] ':''}${s.name} · ${s.session_id.slice(0,15)} (${s.counts.total} kare)</option>`).join('');
+    if(stopSessionId&&list.some(s=>s.session_id===stopSessionId)){
+      sel.value=stopSessionId;
+    }else if(autoSelect){
+      sel.value=list[0].session_id;
+      await stopSelectSession(list[0].session_id);
+    }
+  }catch(e){$('#message').textContent=e.message}
+}
+
+function syncStopNegHeartbeat(s){
+  let active=!!s.stop_neg_active;
+  let badge=$('#neg-status-badge');
+  badge.textContent=active?(s.running?'SÜRÜŞ + KAYIT':'BAŞLATILIYOR'):'HAZIR / DURDU';
+  badge.className='stop-badge '+(active?'st-stop':'st-unlabeled');
+  $('#neg-start-btn').disabled=active;
+  $('#neg-counter').textContent=(s.stop_neg_saved||0)+' / '+(s.stop_neg_target||400);
+  $('#neg-elapsed').textContent=(s.stop_neg_elapsed_s||0).toFixed(1)+' sn';
+  $('#neg-msg').textContent=s.stop_neg_message||'';
+  let eb=$('#neg-err');
+  if(s.stop_neg_error){eb.textContent='Hata: '+s.stop_neg_error;eb.classList.remove('hide')}else{eb.classList.add('hide')}
+}
+
+async function stopNegStart(){
+  let name=$('#neg-session-name').value.trim()||'otonom_negatif';
+  let data_type=$('#neg-data-type').value;
+  let target_count=Math.round(Number($('#neg-target').value||400));
+  let interval_s=Number($('#neg-interval').value||1.0);
+  let is_test=$('#neg-is-test').checked;
+  try{
+    let res=await call('/stop-auto-neg-start',{name,data_type,target_count,interval_s,is_test});
+    stopSessionId=res.session.session_id;
+    stopLastTotal=0;
+    uiMode='stop';
+    await stopRefreshSessions(false);
+    await stopLoadSession(stopSessionId,false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopNegStop(){
+  try{
+    await call('/stop-auto-neg-stop',{});
+    await stopRefreshSessions(false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopSelectSession(sid){
+  if(!sid)return;
+  try{
+    let res=await call('/stop-session-get',{session_id:sid,select:true});
+    stopSessionId=sid;
+    stopApplySessionData(res.session,false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopLoadSession(sid,keepIndex){
+  if(!sid)return;
+  try{
+    let res=await call('/stop-session-get',{session_id:sid,select:false});
+    stopApplySessionData(res.session,keepIndex);
+  }catch(e){$('#message').textContent=e.message}
+}
+
+function stopApplySessionData(session,keepIndex){
+  stopSessionData=session;
+  stopLastTotal=(session.frames||[]).length;
+  stopSelectedIds=new Set([...stopSelectedIds].filter(id=>(session.frames||[]).some(f=>f.frame_id===id)));
+  let sel=$('#stop-session-select');
+  if(sel&&sel.value!==session.session_id){
+    for(let opt of sel.options){if(opt.value===session.session_id){sel.value=session.session_id;break}}
+  }
+  if(!keepIndex||stopFrameIdx>=stopLastTotal){
+    stopFrameIdx=Math.max(0,stopLastTotal-1);
+  }
+  stopRenderChips();
+  renderStopLabelerFrame();
+}
+
+function stopRenderChips(){
+  let frames=(stopSessionData&&stopSessionData.frames)||[];
+  let c=stopSessionData?stopSessionData.counts:{total:0,stop:0,negative:0,skip:0,unlabeled:0};
+  let usable=(c.stop||0)+(c.negative||0);
+  $('#stop-bulk-summary').textContent='Eğitimde kullanılacak: '+usable+' (stop: '+(c.stop||0)+', negative: '+(c.negative||0)+') · Eğitim dışı (skip): '+(c.skip||0)+' · Toplam: '+(c.total||0);
+  let wrap=$('#stop-frame-chips');
+  wrap.innerHTML=frames.map((f,i)=>`<div class="chip ${i===stopFrameIdx?'active':''}" onclick="stopJumpFrame(${i})"><input type="checkbox" ${stopSelectedIds.has(f.frame_id)?'checked':''} onclick="event.stopPropagation();stopToggleChip('${f.frame_id}',this.checked)"><span>#${i+1}</span><span class="stop-badge st-${f.status}">${f.status}</span></div>`).join('');
+}
+
+function stopJumpFrame(idx){
+  stopFrameIdx=idx;
+  stopRenderChips();
+  renderStopLabelerFrame();
+}
+function stopToggleChip(fid,checked){
+  if(checked)stopSelectedIds.add(fid);else stopSelectedIds.delete(fid);
+}
+function stopSelectAllChips(sel){
+  stopSelectedIds.clear();
+  if(sel&&stopSessionData&&stopSessionData.frames){
+    for(const f of stopSessionData.frames)stopSelectedIds.add(f.frame_id);
+  }
+  stopRenderChips();
+}
+async function stopBulkStatus(status){
+  if(!stopSessionData||stopSelectedIds.size===0){$('#message').textContent='Önce listeden en az bir kare seçin.';return}
+  let ids=[...stopSelectedIds];
+  let hasBoxes=(stopSessionData.frames||[]).some(f=>stopSelectedIds.has(f.frame_id)&&(f.boxes||[]).length>0);
+  let clearBoxes=false;
+  if(hasBoxes){
+    if(!confirm('Seçili kareler arasında STOP kutusu içerenler var. İşlemi sürdürürseniz onların kutuları silinecektir. Devam edilsin mi?'))return;
+    clearBoxes=true;
+  }
+  try{
+    let res=await call('/stop-bulk-status',{session_id:stopSessionData.session_id,frame_ids:ids,status,clear_boxes:clearBoxes});
+    stopSelectedIds.clear();
+    $('#message').textContent=res.updated+' kare "'+status+'" olarak güncellendi.';
+    await stopLoadSession(stopSessionData.session_id,true);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopCaptureNow(){
+  try{
+    let res=await call('/stop-capture',{});
+    $('#message').textContent='Ham kare kaydedildi: '+res.frame.filename;
+    await stopLoadSession(stopSessionId,false);
+    await stopRefreshSessions(false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopToggleAuto(enabled){
+  let interval_s=Number($('#stop-interval').value||1.0);
+  try{
+    await call('/stop-auto-capture',{enabled,interval_s});
+    $('#message').textContent=enabled?('Otomatik kare kaydı başlatıldı ('+interval_s+' sn)'):'Otomatik kare kaydı durduruldu.';
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopFreezeStart(){
+  try{
+    let r=await fetch('/stop-freeze',{method:'POST',headers:{'X-RC-Token':token},cache:'no-store'});
+    if(!r.ok){
+      let msg='Kare dondurulamadı ('+r.status+')';
+      try{let d=await r.json();if(d&&d.error)msg=d.error}catch(_){}
+      throw Error(msg);
+    }
+    let fid=Number(r.headers.get('X-Freeze-Id'));
+    let w=Number(r.headers.get('X-Frame-Width'));
+    let h=Number(r.headers.get('X-Frame-Height'));
+    let bitmap=await createImageBitmap(await r.blob());
+    stopFrozen={id:fid,w,h};
+    stopFreezeBoxes=[];
+    stopFreezeDrag=null;
+    view.width=bitmap.width;view.height=bitmap.height;
+    view.getContext('2d').drawImage(bitmap,0,0);
+    overlay.width=bitmap.width;overlay.height=bitmap.height;
+    bitmap.close();
+    $('#stop-capture-bar').classList.add('hide');
+    $('#stop-freeze-bar').classList.remove('hide');
+    $('#stop-freeze-save-btn').disabled=true;
+    drawOverlay();
+    $('#message').textContent='Kare donduruldu; kutu çizin veya durum seçin.';
+  }catch(e){$('#message').textContent=e.message}
+}
+
+function stopFreezeUndoBox(){stopFreezeBoxes.pop();$('#stop-freeze-save-btn').disabled=(stopFreezeBoxes.length===0);drawOverlay()}
+function stopFreezeClearBoxes(){stopFreezeBoxes=[];$('#stop-freeze-save-btn').disabled=true;drawOverlay()}
+
+async function stopFreezeSave(status){
+  if(!stopFrozen)return;
+  if(status==='stop'&&stopFreezeBoxes.length===0){$('#message').textContent='stop durumu için en az bir kutu çizin.';return}
+  if((status==='negative'||status==='skip')&&stopFreezeBoxes.length>0){
+    if(!confirm('Çizilmiş '+stopFreezeBoxes.length+' adet STOP kutusu silinecek ve kare "'+status+'" kaydedilecek. Devam edilsin mi?'))return;
+  }
+  try{
+    let boxes=status==='stop'?stopFreezeBoxes:[];
+    await call('/stop-freeze-save',{freeze_id:stopFrozen.id,status,boxes});
+    stopFrozen=null;stopFreezeBoxes=[];stopFreezeDrag=null;
+    $('#stop-freeze-bar').classList.add('hide');
+    $('#stop-capture-bar').classList.remove('hide');
+    drawOverlay();
+    $('#message').textContent='Dondurulan kare "'+status+'" olarak kaydedildi.';
+    await stopLoadSession(stopSessionId,false);
+    await stopRefreshSessions(false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopFreezeCancel(){
+  if(stopFrozen){
+    let fid=stopFrozen.id;
+    stopFrozen=null;stopFreezeBoxes=[];stopFreezeDrag=null;
+    $('#stop-freeze-bar').classList.add('hide');
+    $('#stop-capture-bar').classList.remove('hide');
+    drawOverlay();
+    try{await call('/stop-freeze-discard',{freeze_id:fid})}catch(_){}
+  }
+}
+
+const stopCanvas=$('#stop-canvas');
+function renderStopLabelerCanvas(){
+  if(!stopLabelImg)return;
+  let frame=stopSessionData.frames[stopFrameIdx];
+  stopCanvas.width=stopLabelImg.width;
+  stopCanvas.height=stopLabelImg.height;
+  let ctx=stopCanvas.getContext('2d');
+  ctx.clearRect(0,0,stopCanvas.width,stopCanvas.height);
+  ctx.drawImage(stopLabelImg,0,0);
+  drawBoxesOnCtx(ctx,stopEditBoxes,stopLabelDrag,frame.width,frame.height,stopCanvas.width,stopCanvas.height);
+}
+
+async function renderStopLabelerFrame(){
+  let frames=(stopSessionData&&stopSessionData.frames)||[];
+  let counter=$('#stop-frame-counter'), badge=$('#stop-frame-status'), resEl=$('#stop-frame-res');
+  if(frames.length===0){
+    counter.textContent='Kare 0 / 0';
+    badge.textContent='unlabeled';badge.className='stop-badge st-unlabeled';
+    resEl.textContent='';
+    stopLabelImg=null;stopEditBoxes=[];
+    stopCanvas.getContext('2d').clearRect(0,0,stopCanvas.width,stopCanvas.height);
+    return;
+  }
+  if(stopFrameIdx<0)stopFrameIdx=0;
+  if(stopFrameIdx>=frames.length)stopFrameIdx=frames.length-1;
+  let fr=frames[stopFrameIdx];
+  counter.textContent='Kare '+(stopFrameIdx+1)+' / '+frames.length;
+  badge.textContent=fr.status;badge.className='stop-badge st-'+fr.status;
+  resEl.textContent=fr.width+'×'+fr.height+' · '+fr.filename;
+  stopEditBoxes=JSON.parse(JSON.stringify(fr.boxes||[]));
+  stopLabelDrag=null;
+  $('#stop-save-btn').disabled=(stopEditBoxes.length===0);
+  try{
+    let r=await fetch('/stop-frame-image',{method:'POST',headers:{'X-RC-Token':token,'Content-Type':'application/json'},body:JSON.stringify({session_id:stopSessionData.session_id,frame_id:fr.frame_id}),cache:'no-store'});
+    if(!r.ok)throw Error('Görüntü yüklenemedi ('+r.status+')');
+    let bitmap=await createImageBitmap(await r.blob());
+    if(stopLabelImg)stopLabelImg.close();
+    stopLabelImg=bitmap;
+    renderStopLabelerCanvas();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+stopCanvas.onpointerdown=e=>{
+  let frames=(stopSessionData&&stopSessionData.frames)||[];
+  if(!frames.length||!stopLabelImg)return;
+  let fr=frames[stopFrameIdx];
+  stopCanvas.setPointerCapture(e.pointerId);
+  let pt=stopPointInOrig(e,stopCanvas,fr.width,fr.height);
+  stopLabelDrag={x1:pt.x,y1:pt.y,x2:pt.x,y2:pt.y};
+  renderStopLabelerCanvas();
+};
+stopCanvas.onpointermove=e=>{
+  if(!stopLabelDrag)return;
+  let fr=stopSessionData.frames[stopFrameIdx];
+  let pt=stopPointInOrig(e,stopCanvas,fr.width,fr.height);
+  stopLabelDrag.x2=pt.x;stopLabelDrag.y2=pt.y;
+  renderStopLabelerCanvas();
+};
+stopCanvas.onpointerup=e=>{
+  if(!stopLabelDrag)return;
+  let fr=stopSessionData.frames[stopFrameIdx];
+  let pt=stopPointInOrig(e,stopCanvas,fr.width,fr.height);
+  stopLabelDrag.x2=pt.x;stopLabelDrag.y2=pt.y;
+  let box=stopRectFromDrag(stopLabelDrag);
+  stopLabelDrag=null;
+  if(box.w>=2&&box.h>=2){stopEditBoxes.push(box)}
+  $('#stop-save-btn').disabled=(stopEditBoxes.length===0);
+  renderStopLabelerCanvas();
+};
+
+function stopLabelerUndoBox(){stopEditBoxes.pop();$('#stop-save-btn').disabled=(stopEditBoxes.length===0);renderStopLabelerCanvas()}
+function stopLabelerClearBoxes(){stopEditBoxes=[];$('#stop-save-btn').disabled=true;renderStopLabelerCanvas()}
+function stopPrevFrame(){if(stopFrameIdx>0){stopFrameIdx--;stopRenderChips();renderStopLabelerFrame()}}
+function stopNextFrame(){let frames=(stopSessionData&&stopSessionData.frames)||[];if(stopFrameIdx<frames.length-1){stopFrameIdx++;stopRenderChips();renderStopLabelerFrame()}}
+
+async function stopSaveCurrent(status){
+  let frames=(stopSessionData&&stopSessionData.frames)||[];
+  if(!frames.length)return;
+  let fr=frames[stopFrameIdx];
+  if(status==='stop'&&stopEditBoxes.length===0){$('#message').textContent='stop durumu için en az bir kutu çizin.';return}
+  let hadSavedBoxes=(fr.boxes&&fr.boxes.length>0);
+  let hadDraftBoxes=(stopEditBoxes.length>0);
+  let clearBoxes=false;
+  if((status==='negative'||status==='skip')&&(hadSavedBoxes||hadDraftBoxes)){
+    let n=Math.max((fr.boxes||[]).length,stopEditBoxes.length);
+    if(!confirm('Bu karede '+n+' adet STOP kutusu var. "'+status+'" seçerseniz mevcut kutular silinecektir. Devam edilsin mi?'))return;
+    clearBoxes=true;
+  }
+  try{
+    let res=await call('/stop-annotate',{
+      session_id:stopSessionData.session_id,
+      frame_id:fr.frame_id,
+      status,
+      boxes:status==='stop'?stopEditBoxes:[],
+      clear_boxes:clearBoxes
+    });
+    stopSessionData.frames[stopFrameIdx]=res.frame;
+    $('#message').textContent='Etiket kaydedildi: '+status;
+    await stopLoadSession(stopSessionData.session_id,true);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function stopDownloadFile(path,body,filename){
+  try{
+    let r=await fetch(path,{method:'POST',headers:{'X-RC-Token':token,'Content-Type':'application/json'},body:JSON.stringify(body||{}),cache:'no-store'});
+    if(!r.ok){let msg='İndirme başarısız ('+r.status+')';try{let d=await r.json();if(d&&d.error)msg=d.error}catch(_){}throw Error(msg)}
+    let blob=await r.blob();
+    let url=URL.createObjectURL(blob);
+    let a=document.createElement('a');
+    a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }catch(e){$('#message').textContent=e.message}
+}
+function stopDownloadZip(singleSession){
+  if(singleSession&&!stopSessionId){$('#message').textContent='Önce bir oturum seçin.';return}
+  let name=singleSession?('stop_'+stopSessionId+'.zip'):'stop_coco_tum_oturumlar.zip';
+  stopDownloadFile('/stop-export-zip',singleSession?{session_id:stopSessionId}:{},name);
+}
+function stopDownloadCoco(singleSession){
+  if(singleSession&&!stopSessionId){$('#message').textContent='Önce bir oturum seçin.';return}
+  let name=singleSession?('coco_'+stopSessionId+'.json'):'coco_tum_oturumlar.json';
+  stopDownloadFile('/stop-export-coco',singleSession?{session_id:stopSessionId}:{},name);
+}
+
+function cwSetDrawClass(cls){
+  cwDrawClass=(cls==='stop')?'stop':'crosswalk';
+  for(const id of ['cw-cls-crosswalk','cw-fcls-crosswalk']){let el=$('#'+id);if(el)el.classList.toggle('primary',cwDrawClass==='crosswalk')}
+  for(const id of ['cw-cls-stop','cw-fcls-stop']){let el=$('#'+id);if(el)el.classList.toggle('primary',cwDrawClass==='stop')}
+}
+function cwToggleZoom(){
+  cwZoomed=!cwZoomed;
+  $('#cw-canvas-wrap').classList.toggle('zoomed',cwZoomed);
+  $('#cw-zoom-btn').textContent=cwZoomed?'⊡ Tam Görüntü':'🔍 Yakınlaştır (2x)';
+}
+function cwHasCrosswalkBox(boxes){return (boxes||[]).some(b=>(b.class||'crosswalk')==='crosswalk')}
+function cwHasStopOnlyBoxes(boxes){return (boxes||[]).length>0 && !cwHasCrosswalkBox(boxes) && (boxes||[]).every(b=>b.class==='stop')}
+function cwSyncFreezeSaveBtn(){$('#cw-freeze-save-btn').disabled=!cwHasCrosswalkBox(cwFreezeBoxes);let sb=$('#cw-freeze-save-stop-btn');if(sb)sb.disabled=!cwHasStopOnlyBoxes(cwFreezeBoxes)}
+function cwSyncLabelSaveBtn(){$('#cw-save-btn').disabled=!cwHasCrosswalkBox(cwEditBoxes);let sb=$('#cw-save-stop-btn');if(sb)sb.disabled=!cwHasStopOnlyBoxes(cwEditBoxes)}
+
+function cwRectFromDrag(drag){
+  let x=Math.min(drag.x1,drag.x2),y=Math.min(drag.y1,drag.y2);
+  let w=Math.abs(drag.x2-drag.x1),h=Math.abs(drag.y2-drag.y1);
+  return {class:drag.cls||cwDrawClass,x:Math.round(x*100)/100,y:Math.round(y*100)/100,w:Math.round(w*100)/100,h:Math.round(h*100)/100};
+}
+function cwHandleRadiusOrig(canvas,origW){
+  let r=canvas.getBoundingClientRect();
+  return r.width>0 ? Math.max(8, 12*origW/r.width) : 12;
+}
+function cwHitCorner(pt,box,rad){
+  let corners=[['nw',box.x,box.y],['ne',box.x+box.w,box.y],['sw',box.x,box.y+box.h],['se',box.x+box.w,box.y+box.h]];
+  for(const [name,cx,cy] of corners){
+    if(Math.abs(pt.x-cx)<=rad && Math.abs(pt.y-cy)<=rad)return name;
+  }
+  return null;
+}
+function cwBeginBoxInteract(pt,boxes,selIdx,origW,origH,canvas){
+  let rad=cwHandleRadiusOrig(canvas,origW);
+  if(selIdx>=0&&selIdx<boxes.length){
+    let corner=cwHitCorner(pt,boxes[selIdx],rad);
+    if(corner){
+      let b=boxes[selIdx];
+      return {sel:selIdx,interact:{type:'resize',idx:selIdx,corner,orig:{x:b.x,y:b.y,w:b.w,h:b.h}}};
+    }
+  }
+  for(let i=boxes.length-1;i>=0;i--){
+    let b=boxes[i];
+    let corner=cwHitCorner(pt,b,rad);
+    if(corner){
+      return {sel:i,interact:{type:'resize',idx:i,corner,orig:{x:b.x,y:b.y,w:b.w,h:b.h}}};
+    }
+    if(pt.x>=b.x&&pt.x<=b.x+b.w&&pt.y>=b.y&&pt.y<=b.y+b.h){
+      return {sel:i,interact:{type:'move',idx:i,dx:pt.x-b.x,dy:pt.y-b.y}};
+    }
+  }
+  return {sel:-1,interact:{type:'draw',cls:cwDrawClass,x1:pt.x,y1:pt.y,x2:pt.x,y2:pt.y}};
+}
+function cwUpdateBoxInteract(pt,boxes,interact,origW,origH){
+  if(!interact)return;
+  if(interact.type==='draw'){
+    interact.x2=pt.x;interact.y2=pt.y;
+  }else if(interact.type==='move'){
+    let b=boxes[interact.idx];if(!b)return;
+    let nx=Math.max(0,Math.min(origW-b.w,pt.x-interact.dx));
+    let ny=Math.max(0,Math.min(origH-b.h,pt.y-interact.dy));
+    b.x=Math.round(nx*100)/100;b.y=Math.round(ny*100)/100;
+  }else if(interact.type==='resize'){
+    let b=boxes[interact.idx];if(!b)return;
+    let o=interact.orig;
+    let x1=o.x,y1=o.y,x2=o.x+o.w,y2=o.y+o.h;
+    if(interact.corner.includes('w'))x1=pt.x;
+    if(interact.corner.includes('e'))x2=pt.x;
+    if(interact.corner.includes('n'))y1=pt.y;
+    if(interact.corner.includes('s'))y2=pt.y;
+    let nx1=Math.max(0,Math.min(origW,Math.min(x1,x2)));
+    let ny1=Math.max(0,Math.min(origH,Math.min(y1,y2)));
+    let nx2=Math.max(0,Math.min(origW,Math.max(x1,x2)));
+    let ny2=Math.max(0,Math.min(origH,Math.max(y1,y2)));
+    if(nx2-nx1>=2&&ny2-ny1>=2){
+      b.x=Math.round(nx1*100)/100;b.y=Math.round(ny1*100)/100;
+      b.w=Math.round((nx2-nx1)*100)/100;b.h=Math.round((ny2-ny1)*100)/100;
+    }
+  }
+}
+function cwEndBoxInteract(pt,boxes,selIdx,interact,origW,origH){
+  if(!interact)return selIdx;
+  cwUpdateBoxInteract(pt,boxes,interact,origW,origH);
+  if(interact.type==='draw'){
+    let box=cwRectFromDrag(interact);
+    if(box.w>=2&&box.h>=2){boxes.push(box);return boxes.length-1}
+    return selIdx;
+  }
+  return interact.idx;
+}
+function drawCwBoxesOnCtx(ctx,boxes,selIdx,dragBox,origW,origH,canvasW,canvasH){
+  let sx=canvasW/origW, sy=canvasH/origH;
+  ctx.font='bold 13px system-ui,sans-serif';
+  for(let i=0;i<boxes.length;i++){
+    let b=boxes[i], isStop=(b.class==='stop'), isSel=(i===selIdx);
+    let rx=b.x*sx, ry=b.y*sy, rw=b.w*sx, rh=b.h*sy;
+    ctx.lineWidth=isSel?3.5:2.5;
+    ctx.strokeStyle=isStop?'#ff6b6b':'#4ef59b';
+    ctx.fillStyle=isStop?'rgba(255,107,107,0.16)':'rgba(78,245,155,0.16)';
+    ctx.fillRect(rx,ry,rw,rh);
+    ctx.strokeRect(rx,ry,rw,rh);
+    if(isSel){
+      let hs=6;
+      ctx.fillStyle='#ffd447';
+      for(const [cx,cy] of [[rx,ry],[rx+rw,ry],[rx,ry+rh],[rx+rw,ry+rh]]){
+        ctx.fillRect(cx-hs,cy-hs,hs*2,hs*2);
+      }
+    }
+    let lbl=(b.class||'crosswalk')+' #'+(i+1);
+    let tw=ctx.measureText(lbl).width+10;
+    let ly=Math.max(18,ry);
+    ctx.fillStyle=isStop?'#7a1c1c':'#145232';
+    ctx.fillRect(rx,ly-18,tw,18);
+    ctx.fillStyle=isStop?'#ffd6d6':'#d6ffea';
+    ctx.fillText(lbl,rx+5,ly-5);
+  }
+  if(dragBox){
+    ctx.lineWidth=2.5;
+    ctx.strokeStyle='#ffd447';
+    ctx.setLineDash([6,4]);
+    ctx.strokeRect(dragBox.x*sx,dragBox.y*sy,dragBox.w*sx,dragBox.h*sy);
+    ctx.setLineDash([]);
+  }
+}
+
+function syncCwHeartbeat(s){
+  let c=s.cw_counts||{total:0,crosswalk:0,stop:0,negative:0,skip:0,unlabeled:0};
+  $('#cw-total').textContent=c.total;
+  $('#cw-pos').textContent=c.crosswalk;
+  $('#cw-stop-only').textContent=c.stop||0;
+  $('#cw-neg').textContent=c.negative;
+  $('#cw-skip').textContent=c.skip;
+  $('#cw-unl').textContent=c.unlabeled;
+  let eb=$('#cw-error-box');
+  if(s.cw_error){eb.textContent='Hata: '+s.cw_error;eb.classList.remove('hide')}else{eb.classList.add('hide')}
+  let ab=$('#cw-auto-badge');
+  ab.textContent=s.cw_auto_enabled?('Otomatik: AÇIK ('+s.cw_auto_interval+' sn)'):'Otomatik: KAPALI';
+  $('#cw-auto-start').disabled=!!s.cw_auto_enabled||!!s.cw_neg_active;
+  $('#cw-auto-stop').disabled=!s.cw_auto_enabled;
+  cwManualArmed=!!s.cw_manual_armed;
+  let armBadge=$('#cw-arm-badge');
+  armBadge.textContent=s.cw_neg_active?'OTONOM KAYITTA':cwManualArmed?'AÇIK (WASD Aktif)':'KİLİTLİ (Hareket Kapalı)';
+  armBadge.className='stop-badge '+(cwManualArmed&&!s.cw_neg_active?'st-crosswalk':'st-unlabeled');
+  $('#cw-arm-btn').disabled=cwManualArmed||!!cwFrozen||!!s.cw_neg_active;
+  $('#cw-disarm-btn').disabled=!cwManualArmed;
+  document.querySelectorAll('[data-cw-drive]').forEach(b=>b.disabled=!cwManualArmed||!!cwFrozen||!!s.cw_neg_active);
+  if(s.cw_session_id&&s.cw_session_id!==cwSessionId){
+    cwSessionId=s.cw_session_id;
+    cwLoadSession(cwSessionId,false);
+  }else if(s.cw_session_id&&s.cw_session_id===cwSessionId&&c.total!==cwLastTotal){
+    cwLastTotal=c.total;
+    cwLoadSession(cwSessionId,true);
+  }
+}
+
+function syncCwNegHeartbeat(s){
+  let active=!!s.cw_neg_active;
+  let badge=$('#cw-neg-status-badge');
+  badge.textContent=active?(s.running?'SÜRÜŞ + KAYIT':'BAŞLATILIYOR'):'HAZIR / DURDU';
+  badge.className='stop-badge '+(active?'st-crosswalk':'st-unlabeled');
+  $('#cw-neg-start-btn').disabled=active;
+  $('#cw-neg-counter').textContent=(s.cw_neg_saved||0)+' / '+(s.cw_neg_target||400);
+  $('#cw-neg-elapsed').textContent=(s.cw_neg_elapsed_s||0).toFixed(1)+' sn';
+  $('#cw-neg-msg').textContent=s.cw_neg_message||'';
+  let eb=$('#cw-neg-err');
+  if(s.cw_neg_error){eb.textContent='Hata: '+s.cw_neg_error;eb.classList.remove('hide')}else{eb.classList.add('hide')}
+}
+
+async function cwNegStart(){
+  let name=$('#cw-neg-session-name').value.trim()||'yaya_otonom_negatif';
+  let split=$('#cw-neg-split').value||'train';
+  let target_count=Math.round(Number($('#cw-neg-target').value||400));
+  let interval_s=Number($('#cw-neg-interval').value||1.0);
+  try{
+    let res=await call('/cw-auto-neg-start',{name,split,target_count,interval_s});
+    cwSessionId=res.session.session_id;
+    cwLastTotal=0;
+    uiMode='crosswalk';
+    await cwRefreshSessions(false);
+    await cwLoadSession(cwSessionId,false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+async function cwNegStop(){
+  try{
+    await call('/cw-auto-neg-stop',{});
+    await cwRefreshSessions(false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+
+function cwPwmValues(){
+  let b=Math.max(0,Math.min(255,Math.round(Number($('#cw-base-pwm').value||100))));
+  let t=Math.max(0,Math.min(255,Math.round(Number($('#cw-turn-pwm').value||150))));
+  return {base_pwm:b,turn_pwm:t};
+}
+async function cwUpdatePwm(){
+  let vals=cwPwmValues();
+  $('#cw-base-pwm').value=vals.base_pwm;
+  $('#cw-turn-pwm').value=vals.turn_pwm;
+  try{await call('/cw-manual-pwm',vals)}catch(e){$('#message').textContent=e.message}
+}
+async function cwSetManualArmed(armed){
+  if(!armed){held=null}
+  try{
+    let res=await call('/cw-manual-arm',{armed:!!armed});
+    cwManualArmed=!!res.cw_manual_armed;
+    $('#message').textContent=cwManualArmed?'Manuel sürüş başlatıldı (W/A/S/D aktif).':'Manuel sürüş kilitlendi ve durduruldu (X).';
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+function cwHoldDir(dir,e){
+  if(e)e.preventDefault();
+  if(mode!=='crosswalk'||!cwManualArmed||cwFrozen)return;
+  if(held!==dir){held=dir;move(dir)}
+}
+function cwReleaseDir(){
+  if(held){held=null;move('X')}
+}
+
+async function cwCreateSession(){
+  let name=$('#cw-session-name').value.trim();
+  let split=$('#cw-session-split').value||'train';
+  try{
+    let res=await call('/cw-session-create',{name,split});
+    cwSessionId=res.session.session_id;
+    cwLastTotal=0;
+    $('#message').textContent='Yeni yaya geçidi oturumu açıldı: ['+res.session.split.toUpperCase()+'] '+res.session.name+' ('+cwSessionId+')';
+    await cwRefreshSessions(false);
+    await cwLoadSession(cwSessionId,false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwRefreshSessions(autoSelect){
+  try{
+    let res=await call('/cw-sessions',{});
+    let list=res.sessions||[];
+    let sel=$('#cw-session-select');
+    if(list.length===0){
+      sel.innerHTML='<option value="">Henüz oturum yok</option>';
+      return;
+    }
+    sel.innerHTML=list.map(s=>`<option value="${s.session_id}">[${(s.split||'train').toUpperCase()}] ${s.name} · ${s.session_id.slice(0,15)} (${s.counts.total} kare)</option>`).join('');
+    if(cwSessionId&&list.some(s=>s.session_id===cwSessionId)){
+      sel.value=cwSessionId;
+    }else if(autoSelect){
+      sel.value=list[0].session_id;
+      await cwSelectSession(list[0].session_id);
+    }
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwSelectSession(sid){
+  if(!sid)return;
+  try{
+    let res=await call('/cw-session-get',{session_id:sid,select:true});
+    cwSessionId=sid;
+    cwApplySessionData(res.session,false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwLoadSession(sid,keepIndex){
+  if(!sid)return;
+  try{
+    let res=await call('/cw-session-get',{session_id:sid,select:false});
+    cwApplySessionData(res.session,keepIndex);
+  }catch(e){$('#message').textContent=e.message}
+}
+function cwApplySessionData(session,keepIndex){
+  cwSessionData=session;
+  cwLastTotal=(session.frames||[]).length;
+  cwSelectedIds=new Set([...cwSelectedIds].filter(id=>(session.frames||[]).some(f=>f.frame_id===id)));
+  let sel=$('#cw-session-select');
+  if(sel&&sel.value!==session.session_id){
+    for(let opt of sel.options){if(opt.value===session.session_id){sel.value=session.session_id;break}}
+  }
+  if(!keepIndex||cwFrameIdx>=cwLastTotal){
+    cwFrameIdx=Math.max(0,cwLastTotal-1);
+  }
+  cwRenderChips();
+  renderCwLabelerFrame();
+}
+function cwRenderChips(){
+  let frames=(cwSessionData&&cwSessionData.frames)||[];
+  let c=cwSessionData?cwSessionData.counts:{total:0,crosswalk:0,stop:0,negative:0,skip:0,unlabeled:0};
+  let sp=(cwSessionData&&cwSessionData.split)||'train';
+  let usable=(c.crosswalk||0)+(c.stop||0)+(c.negative||0);
+  $('#cw-bulk-summary').textContent='Bölüm: '+sp+' · Dışa aktarılacak: '+usable+' (crosswalk: '+(c.crosswalk||0)+', stop: '+(c.stop||0)+', negative: '+(c.negative||0)+') · skip: '+(c.skip||0)+' · unlabeled: '+(c.unlabeled||0);
+  let wrap=$('#cw-frame-chips');
+  wrap.innerHTML=frames.map((f,i)=>`<div class="chip ${i===cwFrameIdx?'active':''}" onclick="cwJumpFrame(${i})"><input type="checkbox" ${cwSelectedIds.has(f.frame_id)?'checked':''} onclick="event.stopPropagation();cwToggleChip('${f.frame_id}',this.checked)"><span>#${i+1}</span><span class="stop-badge st-${f.status}">${f.status}</span></div>`).join('');
+}
+function cwJumpFrame(idx){cwFrameIdx=idx;cwRenderChips();renderCwLabelerFrame()}
+function cwToggleChip(fid,checked){if(checked)cwSelectedIds.add(fid);else cwSelectedIds.delete(fid)}
+function cwSelectAllChips(sel){
+  cwSelectedIds.clear();
+  if(sel&&cwSessionData&&cwSessionData.frames){for(const f of cwSessionData.frames)cwSelectedIds.add(f.frame_id)}
+  cwRenderChips();
+}
+async function cwBulkStatus(status){
+  if(!cwSessionData||cwSelectedIds.size===0){$('#message').textContent='Önce listeden en az bir kare seçin.';return}
+  let ids=[...cwSelectedIds];
+  let hasBoxes=(cwSessionData.frames||[]).some(f=>cwSelectedIds.has(f.frame_id)&&(f.boxes||[]).length>0);
+  let clearBoxes=false;
+  if(hasBoxes){
+    if(!confirm('Seçili kareler arasında kutu içerenler var. İşlemi sürdürürseniz onların kutuları silinecektir. Devam edilsin mi?'))return;
+    clearBoxes=true;
+  }
+  try{
+    let res=await call('/cw-bulk-status',{session_id:cwSessionData.session_id,frame_ids:ids,status,clear_boxes:clearBoxes});
+    cwSelectedIds.clear();
+    $('#message').textContent=res.updated+' kare "'+status+'" olarak güncellendi.';
+    await cwLoadSession(cwSessionData.session_id,true);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwCaptureNow(){
+  try{
+    let res=await call('/cw-capture',{});
+    $('#message').textContent='Ham kare kaydedildi: '+res.frame.filename;
+    await cwLoadSession(cwSessionId,false);
+    await cwRefreshSessions(false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwToggleAuto(enabled){
+  let interval_s=Number($('#cw-interval').value||1.0);
+  try{
+    await call('/cw-auto-capture',{enabled,interval_s});
+    $('#message').textContent=enabled?('Otomatik kare kaydı başlatıldı ('+interval_s+' sn)'):'Otomatik kare kaydı durduruldu.';
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwFreezeStart(){
+  held=null;
+  try{
+    let r=await fetch('/cw-freeze',{method:'POST',headers:{'X-RC-Token':token},cache:'no-store'});
+    if(!r.ok){
+      let msg='Kare dondurulamadı ('+r.status+')';
+      try{let d=await r.json();if(d&&d.error)msg=d.error}catch(_){}
+      throw Error(msg);
+    }
+    let fid=Number(r.headers.get('X-Freeze-Id'));
+    let w=Number(r.headers.get('X-Frame-Width'));
+    let h=Number(r.headers.get('X-Frame-Height'));
+    let bitmap=await createImageBitmap(await r.blob());
+    cwFrozen={id:fid,w,h};
+    cwFreezeBoxes=[];cwFreezeSel=-1;cwFreezeInteract=null;
+    view.width=bitmap.width;view.height=bitmap.height;
+    view.getContext('2d').drawImage(bitmap,0,0);
+    overlay.width=bitmap.width;overlay.height=bitmap.height;
+    bitmap.close();
+    $('#cw-capture-bar').classList.add('hide');
+    $('#cw-freeze-bar').classList.remove('hide');
+    cwSyncFreezeSaveBtn();
+    drawOverlay();
+    $('#message').textContent='Kare donduruldu; yaya geçidini kutulayın veya durum seçin (kaydedince manuel sürüş otomatik devam eder).';
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+function cwFreezeDeleteSelected(){
+  if(cwFreezeSel>=0&&cwFreezeSel<cwFreezeBoxes.length){cwFreezeBoxes.splice(cwFreezeSel,1);cwFreezeSel=-1;cwSyncFreezeSaveBtn();drawOverlay()}
+}
+function cwFreezeUndoBox(){cwFreezeBoxes.pop();if(cwFreezeSel>=cwFreezeBoxes.length)cwFreezeSel=-1;cwSyncFreezeSaveBtn();drawOverlay()}
+function cwFreezeClearBoxes(){cwFreezeBoxes=[];cwFreezeSel=-1;cwSyncFreezeSaveBtn();drawOverlay()}
+async function cwFreezeSave(status){
+  if(!cwFrozen)return;
+  if(status==='crosswalk'&&!cwHasCrosswalkBox(cwFreezeBoxes)){$('#message').textContent='crosswalk durumu için en az bir crosswalk kutusu çizin.';return}
+  if(status==='stop'&&!cwHasStopOnlyBoxes(cwFreezeBoxes)){$('#message').textContent='yalnızca stop durumu için sadece stop kutusu çizin (crosswalk kutusu olmamalı).';return}
+  if((status==='negative'||status==='skip')&&cwFreezeBoxes.length>0){
+    if(!confirm('Çizilmiş '+cwFreezeBoxes.length+' adet kutu silinecek ve kare "'+status+'" kaydedilecek. Devam edilsin mi?'))return;
+  }
+  try{
+    let boxes=(status==='crosswalk'||status==='stop')?cwFreezeBoxes:[];
+    await call('/cw-freeze-save',{freeze_id:cwFrozen.id,status,boxes});
+    cwFrozen=null;cwFreezeBoxes=[];cwFreezeSel=-1;cwFreezeInteract=null;
+    $('#cw-freeze-bar').classList.add('hide');
+    $('#cw-capture-bar').classList.remove('hide');
+    drawOverlay();
+    $('#message').textContent='Dondurulan kare "'+status+'" olarak kaydedildi. Manuel sürüş (W/A/S/D) aktif.';
+    await cwLoadSession(cwSessionId,false);
+    await cwRefreshSessions(false);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+async function cwFreezeCancel(){
+  if(cwFrozen){
+    let fid=cwFrozen.id;
+    cwFrozen=null;cwFreezeBoxes=[];cwFreezeSel=-1;cwFreezeInteract=null;
+    $('#cw-freeze-bar').classList.add('hide');
+    $('#cw-capture-bar').classList.remove('hide');
+    drawOverlay();
+    try{await call('/cw-freeze-discard',{freeze_id:fid})}catch(_){}
+  }
+}
+
+const cwCanvas=$('#cw-canvas');
+function renderCwLabelerCanvas(){
+  if(!cwLabelImg||!cwSessionData||!cwSessionData.frames.length)return;
+  let frame=cwSessionData.frames[cwFrameIdx];
+  cwCanvas.width=cwLabelImg.width;
+  cwCanvas.height=cwLabelImg.height;
+  let ctx=cwCanvas.getContext('2d');
+  ctx.clearRect(0,0,cwCanvas.width,cwCanvas.height);
+  ctx.drawImage(cwLabelImg,0,0);
+  let dragBox=(cwLabelInteract&&cwLabelInteract.type==='draw')?cwRectFromDrag(cwLabelInteract):null;
+  drawCwBoxesOnCtx(ctx,cwEditBoxes,cwLabelSel,dragBox,frame.width,frame.height,cwCanvas.width,cwCanvas.height);
+}
+async function renderCwLabelerFrame(){
+  let frames=(cwSessionData&&cwSessionData.frames)||[];
+  let counter=$('#cw-frame-counter'), badge=$('#cw-frame-status'), resEl=$('#cw-frame-res');
+  if(frames.length===0){
+    counter.textContent='Kare 0 / 0';
+    badge.textContent='unlabeled';badge.className='stop-badge st-unlabeled';
+    resEl.textContent='';
+    cwLabelImg=null;cwEditBoxes=[];cwLabelSel=-1;
+    cwCanvas.getContext('2d').clearRect(0,0,cwCanvas.width,cwCanvas.height);
+    cwSyncLabelSaveBtn();
+    return;
+  }
+  if(cwFrameIdx<0)cwFrameIdx=0;
+  if(cwFrameIdx>=frames.length)cwFrameIdx=frames.length-1;
+  let fr=frames[cwFrameIdx];
+  counter.textContent='Kare '+(cwFrameIdx+1)+' / '+frames.length;
+  badge.textContent=fr.status;badge.className='stop-badge st-'+fr.status;
+  resEl.textContent=fr.width+'×'+fr.height+' · ['+(cwSessionData.split||'train')+'] · '+fr.filename;
+  cwEditBoxes=JSON.parse(JSON.stringify(fr.boxes||[]));
+  cwLabelSel=cwEditBoxes.length>0?0:-1;
+  cwLabelInteract=null;
+  cwSyncLabelSaveBtn();
+  try{
+    let r=await fetch('/cw-frame-image',{method:'POST',headers:{'X-RC-Token':token,'Content-Type':'application/json'},body:JSON.stringify({session_id:cwSessionData.session_id,frame_id:fr.frame_id}),cache:'no-store'});
+    if(!r.ok)throw Error('Görüntü yüklenemedi ('+r.status+')');
+    let bitmap=await createImageBitmap(await r.blob());
+    if(cwLabelImg)cwLabelImg.close();
+    cwLabelImg=bitmap;
+    renderCwLabelerCanvas();
+  }catch(e){$('#message').textContent=e.message}
+}
+cwCanvas.onpointerdown=e=>{
+  let frames=(cwSessionData&&cwSessionData.frames)||[];
+  if(!frames.length||!cwLabelImg)return;
+  let fr=frames[cwFrameIdx];
+  cwCanvas.setPointerCapture(e.pointerId);
+  let pt=stopPointInOrig(e,cwCanvas,fr.width,fr.height);
+  let res=cwBeginBoxInteract(pt,cwEditBoxes,cwLabelSel,fr.width,fr.height,cwCanvas);
+  cwLabelSel=res.sel;cwLabelInteract=res.interact;
+  renderCwLabelerCanvas();
+};
+cwCanvas.onpointermove=e=>{
+  if(!cwLabelInteract)return;
+  let fr=cwSessionData.frames[cwFrameIdx];
+  let pt=stopPointInOrig(e,cwCanvas,fr.width,fr.height);
+  cwUpdateBoxInteract(pt,cwEditBoxes,cwLabelInteract,fr.width,fr.height);
+  renderCwLabelerCanvas();
+};
+cwCanvas.onpointerup=e=>{
+  if(!cwLabelInteract)return;
+  let fr=cwSessionData.frames[cwFrameIdx];
+  let pt=stopPointInOrig(e,cwCanvas,fr.width,fr.height);
+  cwLabelSel=cwEndBoxInteract(pt,cwEditBoxes,cwLabelSel,cwLabelInteract,fr.width,fr.height);
+  cwLabelInteract=null;
+  cwSyncLabelSaveBtn();
+  renderCwLabelerCanvas();
+};
+function cwLabelerDeleteSelected(){
+  if(cwLabelSel>=0&&cwLabelSel<cwEditBoxes.length){cwEditBoxes.splice(cwLabelSel,1);cwLabelSel=cwEditBoxes.length-1;cwSyncLabelSaveBtn();renderCwLabelerCanvas()}
+}
+function cwLabelerUndoBox(){cwEditBoxes.pop();if(cwLabelSel>=cwEditBoxes.length)cwLabelSel=cwEditBoxes.length-1;cwSyncLabelSaveBtn();renderCwLabelerCanvas()}
+function cwLabelerClearBoxes(){cwEditBoxes=[];cwLabelSel=-1;cwSyncLabelSaveBtn();renderCwLabelerCanvas()}
+function cwPrevFrame(){if(cwFrameIdx>0){cwFrameIdx--;cwRenderChips();renderCwLabelerFrame()}}
+function cwNextFrame(){let frames=(cwSessionData&&cwSessionData.frames)||[];if(cwFrameIdx<frames.length-1){cwFrameIdx++;cwRenderChips();renderCwLabelerFrame()}}
+async function cwSaveCurrent(status){
+  let frames=(cwSessionData&&cwSessionData.frames)||[];
+  if(!frames.length)return;
+  let fr=frames[cwFrameIdx];
+  if(status==='crosswalk'&&!cwHasCrosswalkBox(cwEditBoxes)){$('#message').textContent='crosswalk durumu için en az bir crosswalk kutusu çizin.';return}
+  if(status==='stop'&&!cwHasStopOnlyBoxes(cwEditBoxes)){$('#message').textContent='yalnızca stop durumu için sadece stop kutusu çizin (crosswalk kutusu olmamalı).';return}
+  let hadSavedBoxes=(fr.boxes&&fr.boxes.length>0);
+  let hadDraftBoxes=(cwEditBoxes.length>0);
+  let clearBoxes=false;
+  if((status==='negative'||status==='skip')&&(hadSavedBoxes||hadDraftBoxes)){
+    let n=Math.max((fr.boxes||[]).length,cwEditBoxes.length);
+    if(!confirm('Bu karede '+n+' adet kutu var. "'+status+'" seçerseniz mevcut kutular silinecektir. Devam edilsin mi?'))return;
+    clearBoxes=true;
+  }
+  try{
+    let res=await call('/cw-annotate',{
+      session_id:cwSessionData.session_id,
+      frame_id:fr.frame_id,
+      status,
+      boxes:(status==='crosswalk'||status==='stop')?cwEditBoxes:[],
+      clear_boxes:clearBoxes
+    });
+    cwSessionData.frames[cwFrameIdx]=res.frame;
+    $('#message').textContent='Etiket kaydedildi: '+status;
+    await cwLoadSession(cwSessionData.session_id,true);
+    await heartbeat();
+  }catch(e){$('#message').textContent=e.message}
+}
+function cwDownloadZip(singleSession){
+  if(singleSession&&!cwSessionId){$('#message').textContent='Önce bir oturum seçin.';return}
+  let sp=singleSession?'':($('#cw-export-split').value||'');
+  let sessSplit=(cwSessionData&&cwSessionData.split)||'train';
+  let name=singleSession?('crosswalk_'+sessSplit+'_'+cwSessionId+'.zip'):(sp?('crosswalk_coco_'+sp+'.zip'):'crosswalk_coco_tum_oturumlar.zip');
+  let body=singleSession?{session_id:cwSessionId}:(sp?{split:sp}:{});
+  stopDownloadFile('/cw-export-zip',body,name);
+}
+function cwDownloadCoco(singleSession){
+  if(singleSession&&!cwSessionId){$('#message').textContent='Önce bir oturum seçin.';return}
+  let name=singleSession?('crosswalk_coco_'+cwSessionId+'.json'):'crosswalk_coco_tum_oturumlar.json';
+  stopDownloadFile('/cw-export-coco',singleSession?{session_id:cwSessionId}:{},name);
+}
+
+async function labelFrame(status,point){if(!shown||!liveActive){$('#message').textContent='Oturumu başlat ve hareketten sonra yeni kareyi bekle.';return}let selected=shown;let snapshot=document.createElement('canvas');snapshot.width=view.width;snapshot.height=view.height;snapshot.getContext('2d').drawImage(view,0,0);try{await call('/live-label',{frame_id:selected.id,status,x:point?.x,y:point?.y});last.width=snapshot.width;last.height=snapshot.height;let c=last.getContext('2d');c.drawImage(snapshot,0,0);if(point){c.strokeStyle='#ff5b65';c.lineWidth=3;c.beginPath();c.arc(point.x,point.y,9,0,Math.PI*2);c.moveTo(point.x-16,point.y);c.lineTo(point.x+16,point.y);c.moveTo(point.x,point.y-16);c.lineTo(point.x,point.y+16);c.stroke()}$('#message').textContent=status==='ok'?'Hedef kaydedildi.':'Hedef yok kaydedildi.';await heartbeat()}catch(e){$('#message').textContent='Kare artık geçerli değil. Güncel kareyi bekleyip tekrar dene.'}}
+async function undo(){try{await call('/live-undo');last.getContext('2d').clearRect(0,0,last.width,last.height);$('#message').textContent='Son kayıt geri alındı.';await heartbeat()}catch(e){$('#message').textContent=e.message}}function skipFrame(){shown=null;$('#message').textContent='Kare geçildi; yeni kare bekleniyor.'}
+async function frame(){if((mode==='stop'&&stopFrozen)||(mode==='crosswalk'&&cwFrozen)){setTimeout(frame,150);return}try{let isLive=mode==='live',r=await fetch(isLive?'/live-frame':'/frame',{method:'POST',headers:{'X-RC-Token':token},cache:'no-store'});if(r.ok){let id=Number(r.headers.get('X-Frame-Id')),w=Number(r.headers.get('X-Frame-Width')),h=Number(r.headers.get('X-Frame-Height'));let bitmap=await createImageBitmap(await r.blob());if(isLive===(mode==='live')&&!(mode==='stop'&&stopFrozen)&&!(mode==='crosswalk'&&cwFrozen)){view.width=bitmap.width;view.height=bitmap.height;view.getContext('2d').drawImage(bitmap,0,0);overlay.width=bitmap.width;overlay.height=bitmap.height;shown=isLive&&w===bitmap.width&&h===bitmap.height?{id}:null;drawOverlay()}bitmap.close()}}catch(e){}setTimeout(frame,150)}
+async function move(v){try{let body={move:v,seq:++seq,epoch};if(mode==='stop'){Object.assign(body,stopPwmValues())}else if(mode==='crosswalk'){Object.assign(body,cwPwmValues())}await call('/move',body)}catch(e){$('#message').textContent='Bağlantı hatası'}}
+function handleFocusLoss(){held=null;if(mode==='dataset'||mode==='stop'||mode==='crosswalk')move('X');if(mode==='live')stopAll()}
+window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.target.isContentEditable)return;let k=e.key.toUpperCase();if(mode==='live'&&!e.repeat&&k==='K')labelFrame('no_target');if(mode==='live'&&!e.repeat&&k==='S')skipFrame();if(mode==='stop'&&!e.repeat&&e.key==='ArrowLeft'){e.preventDefault();stopPrevFrame()}if(mode==='stop'&&!e.repeat&&e.key==='ArrowRight'){e.preventDefault();stopNextFrame()}if(mode==='crosswalk'&&!e.repeat&&e.key==='ArrowLeft'){e.preventDefault();cwPrevFrame()}if(mode==='crosswalk'&&!e.repeat&&e.key==='ArrowRight'){e.preventDefault();cwNextFrame()}if(mode==='crosswalk'&&!e.repeat&&(e.key==='Delete'||e.key==='Backspace')){if(cwFrozen&&cwFreezeSel>=0){e.preventDefault();cwFreezeDeleteSelected()}else if(!cwFrozen&&cwLabelSel>=0){e.preventDefault();cwLabelerDeleteSelected()}}if((mode==='dataset'||(mode==='stop'&&!stopFrozen)||(mode==='crosswalk'&&cwManualArmed&&!cwFrozen))&&['W','A','S','D'].includes(k)){e.preventDefault();if(held!==k){held=k;move(k)}}});window.addEventListener('keyup',e=>{if(e.key.toUpperCase()===held){held=null;move('X')}});window.addEventListener('blur',handleFocusLoss);document.addEventListener('visibilitychange',()=>{if(document.hidden)handleFocusLoss()});window.addEventListener('pagehide',()=>{if(held||cwManualArmed||mode==='dataset'||mode==='stop'||mode==='crosswalk'){try{fetch('/stop',{method:'POST',headers:{'X-RC-Token':token,'Content-Type':'application/json'},body:'{}',keepalive:true})}catch(_){}}});setInterval(()=>{if(held&&(mode==='dataset'||(mode==='stop'&&!stopFrozen)||(mode==='crosswalk'&&cwManualArmed&&!cwFrozen)))move(held)},100);setInterval(heartbeat,500);heartbeat();frame();
+</script></main></body></html>

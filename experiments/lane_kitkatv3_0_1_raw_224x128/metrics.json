@@ -1,0 +1,36 @@
+{
+  "device": "cuda",
+  "param_count": 175535,
+  "best_epoch": 11,
+  "best_val_loss": 0.028429,
+  "test_loss": 0.024935,
+  "test_metrics": {
+    "x_mae_px": 72.25,
+    "y_mae_px": 17.72,
+    "euclid_mean_px": 78.18,
+    "euclid_median_px": 56.65,
+    "euclid_p90_px": 172.89,
+    "euclid_rmse_px": 96.02,
+    "validity_acc": 1.0,
+    "validity_tpr": 1.0,
+    "validity_tnr": 0.0
+  },
+  "config": {
+    "img_width": 160,
+    "img_height": 90,
+    "crop_top_frac": 0.15,
+    "epochs": 80,
+    "batch_size": 32,
+    "lr": 0.001,
+    "seed": 42,
+    "aug_profile": "none",
+    "init_ckpt": null,
+    "loss": "SmoothL1Loss(beta=0.05)",
+    "optimizer": "AdamW(weight_decay=1e-4)"
+  },
+  "samples": {
+    "train": 526,
+    "val": 116,
+    "test": 76
+  }
+}

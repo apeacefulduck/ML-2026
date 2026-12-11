@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -200,7 +201,32 @@ def next_unlabeled_index(samples: List[SampleItem], records: Dict[str, Annotatio
     return next((i for i in range(0, min(start, len(samples))) if samples[i].rel_path not in records), len(samples))
 
 
-def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool, session_filters: Optional[List[str]]) -> None:
+def parse_frame_filters(specs: List[str]) -> set[Tuple[str, str]]:
+    """Parse 'session_id:start-end' or 'session_id:frame_num' specs into (session_id, filename) pairs."""
+    targets: set[Tuple[str, str]] = set()
+    for spec in specs:
+        if ":" not in spec:
+            raise ValueError(f"Gecersiz --frames formati '{spec}' (beklenen: session_id:baslangic-bitis).")
+        sess, part = spec.split(":", 1)
+        m = re.fullmatch(r"(\d+)-(\d+)", part.strip())
+        if m:
+            lo, hi = int(m.group(1)), int(m.group(2))
+            for num in range(min(lo, hi), max(lo, hi) + 1):
+                targets.add((sess, f"frame_{num:06d}.jpg"))
+        elif part.strip().isdigit():
+            targets.add((sess, f"frame_{int(part.strip()):06d}.jpg"))
+        else:
+            targets.add((sess, part.strip()))
+    return targets
+
+
+def run_labeler(
+    raw_dir: Path,
+    csv_path: Path,
+    review_all: bool,
+    session_filters: Optional[List[str]],
+    frame_filters: Optional[List[str]] = None,
+) -> None:
     """Run the interactive OpenCV labeling loop."""
     project_root = Path.cwd().resolve()
     raw_dir = raw_dir.resolve()
@@ -210,7 +236,14 @@ def run_labeler(raw_dir: Path, csv_path: Path, review_all: bool, session_filters
         print(f"Goruntu bulunamadi: {raw_dir}")
         return
 
-    if session_filters:
+    if frame_filters:
+        wanted = parse_frame_filters(frame_filters)
+        samples = [s for s in all_samples if (s.session_id, s.abs_path.name) in wanted]
+        if not samples:
+            print(f"Belirtilen kareler bulunamadi: {frame_filters}")
+            return
+        review_all = True
+    elif session_filters:
         allowed = set(session_filters)
         samples = [s for s in all_samples if s.session_id in allowed]
         if not samples:
@@ -348,6 +381,12 @@ def main() -> None:
     )
     parser.add_argument("--review", action="store_true", help="Tum goruntuleri bastan gozden gecir.")
     parser.add_argument("--session", nargs="+", default=None, help="Yalniz belirtilen oturum(lar)i ac.")
+    parser.add_argument(
+        "--frames",
+        nargs="+",
+        default=None,
+        help="Yalniz belirtilen kare araligini ac (orn: v2_aydinlik_elle_01:325-340).",
+    )
     args = parser.parse_args()
 
     if args.raw_dir is None:
@@ -359,7 +398,7 @@ def main() -> None:
             else Path("data/lane/annotations/etiketler.csv")
         )
 
-    run_labeler(args.raw_dir, args.output_csv, args.review, args.session)
+    run_labeler(args.raw_dir, args.output_csv, args.review, args.session, args.frames)
 
 
 if __name__ == "__main__":

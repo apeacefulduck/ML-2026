@@ -18,6 +18,7 @@ import queue
 import subprocess
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +29,7 @@ import numpy as np
 import torch
 
 from ml.lane.model import LaneCNN
+from runtime.jetson.trt_engine import TRTEngine
 
 WINDOW_NAME = "Otonom Serit Takibi (Jetson -> ESP32)"
 PANEL_HEIGHT = 132
@@ -51,6 +53,23 @@ def get_git_revision() -> str:
         return "unknown"
 
 
+def preprocess_frame_numpy(
+    bgr: np.ndarray,
+    img_width: int,
+    img_height: int,
+    crop_top_frac: float,
+) -> Tuple[np.ndarray, int, int, int]:
+    """Crop top background, resize to model input, and return NCHW float32 numpy array."""
+    orig_h, orig_w = bgr.shape[:2]
+    crop_top_px = int(round(orig_h * crop_top_frac))
+    cropped = bgr[crop_top_px:, :] if crop_top_px > 0 else bgr
+    rgb = cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB)
+    resized = cv2.resize(rgb, (img_width, img_height), interpolation=cv2.INTER_AREA)
+    chw = np.transpose(resized, (2, 0, 1)).astype(np.float32) / 255.0
+    nchw = np.ascontiguousarray(chw[np.newaxis, ...])
+    return nchw, orig_w, orig_h, crop_top_px
+
+
 def preprocess_frame(
     bgr: np.ndarray,
     img_width: int,
@@ -58,13 +77,8 @@ def preprocess_frame(
     crop_top_frac: float,
 ) -> Tuple[torch.Tensor, int, int, int]:
     """Crop top background, resize to model input, and return CHW float tensor."""
-    orig_h, orig_w = bgr.shape[:2]
-    crop_top_px = int(round(orig_h * crop_top_frac))
-    cropped = bgr[crop_top_px:, :] if crop_top_px > 0 else bgr
-    rgb = cv2.cvtColor(cropped, cv2.COLOR_BGR2RGB)
-    resized = cv2.resize(rgb, (img_width, img_height), interpolation=cv2.INTER_AREA)
-    tensor = torch.from_numpy(resized).permute(2, 0, 1).float().unsqueeze(0) / 255.0
-    return tensor, orig_w, orig_h, crop_top_px
+    nchw, orig_w, orig_h, crop_top_px = preprocess_frame_numpy(bgr, img_width, img_height, crop_top_frac)
+    return torch.from_numpy(nchw), orig_w, orig_h, crop_top_px
 
 
 def compute_differential_pwm(
@@ -76,6 +90,7 @@ def compute_differential_pwm(
     deadband: float,
     turn_boost: int = 70,
     min_inner_pwm: int = 0,
+    turn_pwm_cap: int = 210,
 ) -> Tuple[int, int, str, float]:
     """Convert smoothed x target and derivative into left/right PWM values (PD control)."""
     raw_error = x_smooth - 0.5
@@ -88,7 +103,10 @@ def compute_differential_pwm(
 
     turn = min(1.0, (abs(eff_error) - deadband) * kp)
     inner_pwm = int(round(base_pwm * (1.0 - turn) + min_inner_pwm * turn))
-    outer_pwm = min(255, int(round(base_pwm + turn * turn_boost)))
+    if -55 <= inner_pwm <= -1:
+        inner_pwm = -65 if (turn > 0.5 and min_inner_pwm <= -65) else 0
+    outer_cap = min(255, max(0, int(turn_pwm_cap)))
+    outer_pwm = min(outer_cap, int(round(base_pwm + turn * turn_boost)))
 
     if eff_error < 0:
         return inner_pwm, outer_pwm, "SOL", raw_error
@@ -113,15 +131,94 @@ class ControlStepResult:
     planned_sag: int
     immediate_stop: bool
     x_smooth: Optional[float]
+    stall_boost_outer: int = 0
+    stall_boost_inner: int = 0
 
 
 @dataclass
 class LaneControlTracker:
-    """Stateful EMA + PD lane controller with safe invalid-target gating and HEDEF_KAYBI lock."""
+    """Stateful EMA + PD lane controller with safe invalid-target gating, HEDEF_KAYBI lock, and anti-stall ramp."""
 
     x_smooth: Optional[float] = None
     prev_x_smooth: Optional[float] = None
     invalid_streak: int = 0
+    x_history: deque = field(default_factory=deque)
+    stall_active: bool = False
+    stall_steps: int = 0
+    stall_anchor_x: Optional[float] = None
+    last_ramp_mono: Optional[float] = None
+    prev_turn_dir: Optional[str] = None
+
+    def _reset_stall(self) -> None:
+        """Immediately clear accumulated anti-stall boost and coordinate history."""
+        self.x_history.clear()
+        self.stall_active = False
+        self.stall_steps = 0
+        self.stall_anchor_x = None
+        self.last_ramp_mono = None
+        self.prev_turn_dir = None
+
+    def _apply_anti_stall_ramp(
+        self,
+        *,
+        paused: bool,
+        target_valid: bool,
+        direction: str,
+        mode: str,
+        x_raw: float,
+        calc_sol: int,
+        calc_sag: int,
+        turn_pwm_cap: int,
+        now_mono: float,
+    ) -> Tuple[int, int, int, int]:
+        """Detect turn stalls (x_raw static ~1.0s) and ramp PWM every 0.2s, resetting on movement."""
+        if paused or not target_valid or direction not in ("SOL", "SAG") or mode != "pwm":
+            self._reset_stall()
+            return calc_sol, calc_sag, 0, 0
+
+        if self.prev_turn_dir is not None and direction != self.prev_turn_dir:
+            self._reset_stall()
+        self.prev_turn_dir = direction
+
+        self.x_history.append((now_mono, x_raw))
+        while self.x_history and (now_mono - self.x_history[0][0]) > 1.0:
+            self.x_history.popleft()
+
+        if not self.stall_active:
+            if len(self.x_history) >= 5 and (now_mono - self.x_history[0][0]) >= 0.9:
+                xs = [x for _, x in self.x_history]
+                if (max(xs) - min(xs)) < 0.015:
+                    self.stall_active = True
+                    self.stall_anchor_x = x_raw
+                    self.stall_steps = 1
+                    self.last_ramp_mono = now_mono
+        else:
+            if self.stall_anchor_x is not None and abs(x_raw - self.stall_anchor_x) > 0.02:
+                self._reset_stall()
+                self.prev_turn_dir = direction
+                self.x_history.append((now_mono, x_raw))
+                return calc_sol, calc_sag, 0, 0
+            if self.last_ramp_mono is not None and (now_mono - self.last_ramp_mono) >= 0.2:
+                self.stall_steps += 1
+                self.last_ramp_mono = now_mono
+
+        if self.stall_steps <= 0:
+            return calc_sol, calc_sag, 0, 0
+
+        outer_add = min(60, self.stall_steps * 6)
+        inner_sub = self.stall_steps * 5
+        stall_outer_cap = min(205, max(0, int(turn_pwm_cap)))
+
+        inner, outer = (calc_sol, calc_sag) if direction == "SOL" else (calc_sag, calc_sol)
+        new_outer = min(max(outer, stall_outer_cap), outer + outer_add)
+        # Avoid motor deadzone (-55..-1) when ramping inner wheel from >= 0.
+        new_inner = max(-100, -60 - inner_sub) if inner >= 0 else max(-100, min(-65, inner - inner_sub))
+
+        boost_outer = new_outer - outer
+        boost_inner = new_inner - inner
+        if direction == "SOL":
+            return new_inner, new_outer, boost_outer, boost_inner
+        return new_outer, new_inner, boost_outer, boost_inner
 
     def step(
         self,
@@ -141,13 +238,19 @@ class LaneControlTracker:
         turn_boost: int,
         min_inner_pwm: int,
         mode: str,
+        turn_pwm_cap: int = 210,
+        now_mono: Optional[float] = None,
     ) -> ControlStepResult:
         """Advance control state by one frame without leaking invalid targets into EMA/PD."""
+        if now_mono is None:
+            now_mono = time.perf_counter()
+
         just_resumed = (not paused) and prev_paused
         if just_resumed:
             self.x_smooth = None
             self.prev_x_smooth = None
             self.invalid_streak = 0
+            self._reset_stall()
 
         validity_score: Optional[float] = None
         target_valid = True
@@ -167,6 +270,8 @@ class LaneControlTracker:
         else:
             self.invalid_streak = 0
 
+        stall_boost_outer = 0
+        stall_boost_inner = 0
         if target_valid:
             if self.x_smooth is None:
                 self.x_smooth = x_raw
@@ -176,7 +281,26 @@ class LaneControlTracker:
                 self.x_smooth = ema_alpha * x_raw + (1.0 - ema_alpha) * self.x_smooth
             d_error = self.x_smooth - float(self.prev_x_smooth)
             calc_sol, calc_sag, direction, error = compute_differential_pwm(
-                self.x_smooth, d_error, base_pwm, kp, kd, deadband, turn_boost, min_inner_pwm
+                self.x_smooth,
+                d_error,
+                base_pwm,
+                kp,
+                kd,
+                deadband,
+                turn_boost,
+                min_inner_pwm,
+                turn_pwm_cap=turn_pwm_cap,
+            )
+            calc_sol, calc_sag, stall_boost_outer, stall_boost_inner = self._apply_anti_stall_ramp(
+                paused=paused,
+                target_valid=target_valid,
+                direction=direction,
+                mode=mode,
+                x_raw=x_raw,
+                calc_sol=calc_sol,
+                calc_sag=calc_sag,
+                turn_pwm_cap=turn_pwm_cap,
+                now_mono=now_mono,
             )
             calc_cmd = (
                 f"M,{calc_sol},{calc_sag}"
@@ -184,6 +308,7 @@ class LaneControlTracker:
                 else {"DUZ": "W", "SOL": "A", "SAG": "D"}[direction]
             )
         else:
+            self._reset_stall()
             calc_sol, calc_sag, direction, error = 0, 0, "GECERSIZ", 0.0
             calc_cmd = "NONE"
 
@@ -212,6 +337,8 @@ class LaneControlTracker:
             planned_sag=planned_sag,
             immediate_stop=immediate_stop,
             x_smooth=self.x_smooth,
+            stall_boost_outer=stall_boost_outer,
+            stall_boost_inner=stall_boost_inner,
         )
 
 
@@ -250,6 +377,77 @@ def load_lane_model(ckpt_path: Path, force_cpu: bool) -> Tuple[LaneCNN, torch.de
             model = model.to(device)
 
     return model, device, img_width, img_height, crop_top_frac, has_validity_head
+
+
+def _load_trt_metadata(
+    engine_path: Path,
+    ckpt_path: Path,
+    trt_engine: TRTEngine,
+) -> Tuple[int, int, float, bool]:
+    """Resolve model dimensions and validity flag from .engine.json, .pt checkpoint, or engine IO."""
+    meta_path = Path(f"{engine_path}.json")
+    if meta_path.exists():
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        return (
+            int(meta.get("img_width", trt_engine.primary_input_shape[3])),
+            int(meta.get("img_height", trt_engine.primary_input_shape[2])),
+            float(meta.get("crop_top_frac", 0.15)),
+            bool(meta.get("has_validity_head", trt_engine.primary_output_shape[-1] == 3)),
+        )
+    if ckpt_path.exists() and ckpt_path.suffix == ".pt":
+        if pathlib.os.name != "nt":
+            pathlib.WindowsPath = pathlib.PosixPath  # type: ignore[misc]
+        ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        ckpt_args = ckpt.get("args", {})
+        state_dict = ckpt["model_state"]
+        head_weight = state_dict.get("regressor.4.weight")
+        has_validity = bool(ckpt_args.get("predict_validity", False)) or (
+            head_weight is not None and head_weight.shape[0] == 3
+        )
+        return (
+            int(ckpt_args.get("img_width", trt_engine.primary_input_shape[3])),
+            int(ckpt_args.get("img_height", trt_engine.primary_input_shape[2])),
+            float(ckpt_args.get("crop_top_frac", 0.15)),
+            has_validity,
+        )
+    in_shape = trt_engine.primary_input_shape
+    out_shape = trt_engine.primary_output_shape
+    return int(in_shape[3]), int(in_shape[2]), 0.15, (int(out_shape[-1]) == 3)
+
+
+def load_lane_runner(
+    ckpt_path: Path,
+    force_cpu: bool,
+    engine_path: Optional[Path] = None,
+    backend: str = "auto",
+) -> Tuple[Optional[LaneCNN], Optional[TRTEngine], Optional[torch.device], str, int, int, float, bool, Optional[Path]]:
+    """Load either TensorRT engine or PyTorch LaneCNN according to backend and available files."""
+    if force_cpu or backend == "torch":
+        model, device, w, h, crop, has_val = load_lane_model(ckpt_path, force_cpu=force_cpu)
+        return model, None, device, str(device), w, h, crop, has_val, None
+
+    resolved_engine: Optional[Path] = None
+    if engine_path is not None:
+        resolved_engine = engine_path
+    elif ckpt_path.suffix == ".engine":
+        resolved_engine = ckpt_path
+    elif ckpt_path.with_suffix(".engine").exists():
+        resolved_engine = ckpt_path.with_suffix(".engine")
+
+    if resolved_engine is not None and resolved_engine.exists():
+        trt_engine = TRTEngine(resolved_engine)
+        w, h, crop, has_val = _load_trt_metadata(resolved_engine, ckpt_path, trt_engine)
+        return None, trt_engine, None, "tensorrt-fp16", w, h, crop, has_val, resolved_engine
+
+    if backend == "trt":
+        expected = resolved_engine or ckpt_path.with_suffix(".engine")
+        raise FileNotFoundError(
+            f"TensorRT engine bulunamadi: {expected}. "
+            f"Olusturmak icin: python -m tools.export_trt --ckpt {ckpt_path}"
+        )
+
+    model, device, w, h, crop, has_val = load_lane_model(ckpt_path, force_cpu=force_cpu)
+    return model, None, device, str(device), w, h, crop, has_val, None
 
 
 class BoundedVideoRecorder:
@@ -471,6 +669,7 @@ def render_control_dashboard(
     infer_ms: float,
     loop_fps: float,
     rec_stats: Optional[Dict[str, object]],
+    stall_boost_outer: int = 0,
 ) -> np.ndarray:
     """Render annotated camera frame (raw vs smoothed target, validity, telemetry) + clickable footer."""
     orig_h, orig_w = frame.shape[:2]
@@ -497,7 +696,8 @@ def render_control_dashboard(
 
     # Top telemetry bar (2 lines)
     cv2.rectangle(canvas, (0, 0), (orig_w, 72), (18, 18, 22), -1)
-    status_badge = f"DURDURULDU ({state.stop_reason})" if state.paused else f"CALISIYOR | {direction}"
+    boost_txt = f" [BOOST +{stall_boost_outer}]" if stall_boost_outer > 0 else ""
+    status_badge = f"DURDURULDU ({state.stop_reason})" if state.paused else f"CALISIYOR | {direction}{boost_txt}"
     status_color = (0, 140, 255) if state.paused else (0, 230, 118)
 
     if has_validity_head and validity_score is not None:
@@ -591,9 +791,10 @@ def main() -> None:
     parser.add_argument("--base-pwm", type=int, default=75, help="Temel ileri PWM komutu (0-255).")
     parser.add_argument("--kp", type=float, default=3.5, help="Viraj donus kazanci (P).")
     parser.add_argument("--kd", type=float, default=1.2, help="Salinim sonumleme kazanci (D).")
-    parser.add_argument("--ema-alpha", type=float, default=0.45, help="EMA yumusatma katsayisi.")
+    parser.add_argument("--ema-alpha", type=float, default=0.65, help="EMA yumusatma katsayisi.")
     parser.add_argument("--deadband", type=float, default=0.04, help="Duz gitme toleransi.")
     parser.add_argument("--turn-boost", type=int, default=65, help="Virajda dis teker ek PWM komutu.")
+    parser.add_argument("--turn-pwm-cap", type=int, default=210, help="Virajda dis teker maksimum PWM tavani (0-255).")
     parser.add_argument("--min-inner-pwm", type=int, default=0, help="Tam donuste ic teker PWM komutu.")
     parser.add_argument("--validity-threshold", type=float, default=0.5, help="3-cikisli modelde gecerlilik esigi.")
     parser.add_argument("--loss-patience", type=int, default=5, help="Hedef kaybi durusu icin ardisik gecersiz kare.")
@@ -607,15 +808,25 @@ def main() -> None:
     parser.add_argument("--rec-codec", type=str, default=None, help="Tercih edilen FourCC codec (orn. mp4v, MJPG).")
     parser.add_argument("--no-v4l2", action="store_true", help="V4L2 yerine varsayilan kamera backend.")
     parser.add_argument("--cpu", action="store_true", help="CUDA yerine CPU kullan.")
+    parser.add_argument("--engine", type=Path, default=None, help="TensorRT .engine dosya yolu (opsiyonel).")
+    parser.add_argument(
+        "--backend",
+        choices=["auto", "trt", "torch"],
+        default="auto",
+        help="Cikarim motoru: auto (varsa .engine), trt, veya torch.",
+    )
     parser.add_argument("--track-version", type=str, default="track_v1", help="Pist surumu metadata etiketi (orn. track_v2).")
     args = parser.parse_args()
 
     ui_state = ControlUIState(paused=False if (args.no_gui and args.start_running) else True)
 
-    model, device, img_width, img_height, crop_top_frac, has_validity_head = load_lane_model(args.ckpt, args.cpu)
+    model, trt_engine, device, backend_label, img_width, img_height, crop_top_frac, has_validity_head, active_engine = (
+        load_lane_runner(args.ckpt, args.cpu, engine_path=args.engine, backend=args.backend)
+    )
     ui_state.model_ready = True
-    ckpt_sha256 = file_sha256(args.ckpt)
-    print(f"Model yuklendi ({device}) | Giris: {img_width}x{img_height} | Gecerlilik cikisi: {has_validity_head}")
+    model_artifact = active_engine if (active_engine is not None and not args.ckpt.exists()) else args.ckpt
+    ckpt_sha256 = file_sha256(model_artifact)
+    print(f"Model yuklendi ({backend_label}) | Giris: {img_width}x{img_height} | Gecerlilik cikisi: {has_validity_head}")
 
     ser = None
     if not args.dry_run:
@@ -708,6 +919,7 @@ def main() -> None:
     if not args.no_gui:
         cv2.namedWindow(WINDOW_NAME, cv2.WINDOW_NORMAL)
         cv2.setMouseCallback(WINDOW_NAME, handle_ui_mouse, ui_state)
+        cv2.createTrackbar("Turn Cap", WINDOW_NAME, max(0, min(255, args.turn_pwm_cap)), 255, lambda _v: None)
 
     prev_paused = ui_state.paused
     frame_id = 0
@@ -731,15 +943,23 @@ def main() -> None:
                     break
 
             t0 = time.perf_counter()
-            tensor, _, _, crop_top_px = preprocess_frame(frame, img_width, img_height, crop_top_frac)
-            with torch.no_grad():
-                pred = model(tensor.to(device))[0].detach().cpu().numpy()
+            if trt_engine is not None:
+                inp, _, _, crop_top_px = preprocess_frame_numpy(frame, img_width, img_height, crop_top_frac)
+                pred = trt_engine.infer(inp)[0]
+            else:
+                tensor, _, _, crop_top_px = preprocess_frame(frame, img_width, img_height, crop_top_frac)
+                with torch.no_grad():
+                    pred = model(tensor.to(device))[0].detach().cpu().numpy()
             infer_ms = (time.perf_counter() - t0) * 1000.0
 
             x_raw = float(np.clip(pred[0], 0.0, 1.0))
             y_raw = float(np.clip(pred[1], 0.0, 1.0))
             validity_logit = float(pred[2]) if has_validity_head else None
 
+            active_turn_cap = (
+                cv2.getTrackbarPos("Turn Cap", WINDOW_NAME) if not args.no_gui else args.turn_pwm_cap
+            )
+            step_now = time.perf_counter()
             step_res = tracker.step(
                 paused=ui_state.paused,
                 prev_paused=prev_paused,
@@ -756,6 +976,8 @@ def main() -> None:
                 turn_boost=args.turn_boost,
                 min_inner_pwm=args.min_inner_pwm,
                 mode=args.mode,
+                turn_pwm_cap=active_turn_cap,
+                now_mono=step_now,
             )
             ui_state.paused = step_res.paused
             if step_res.stop_reason is not None:
@@ -825,6 +1047,7 @@ def main() -> None:
                     infer_ms=infer_ms,
                     loop_fps=loop_fps,
                     rec_stats=rec_stats,
+                    stall_boost_outer=step_res.stall_boost_outer,
                 )
 
             rec_frame_idx = 0
@@ -882,6 +1105,8 @@ def main() -> None:
         ui_state.stop_reason = "CTRL_C"
         print("\nKullanici tarafindan durduruldu.")
     finally:
+        if trt_engine is not None:
+            trt_engine.close()
         if ser is not None:
             ser.write(b"X\n")
             time.sleep(0.1)
@@ -898,6 +1123,8 @@ def main() -> None:
             "track_version": args.track_version,
             "created_at": datetime.now().isoformat(),
             "software_git_rev": get_git_revision(),
+            "backend": backend_label,
+            "engine_path": str(active_engine) if active_engine is not None else None,
             "checkpoint": {
                 "path": str(args.ckpt),
                 "sha256": ckpt_sha256,
@@ -913,6 +1140,7 @@ def main() -> None:
                 "ema_alpha": args.ema_alpha,
                 "deadband": args.deadband,
                 "turn_boost": args.turn_boost,
+                "turn_pwm_cap": active_turn_cap if "active_turn_cap" in locals() else args.turn_pwm_cap,
                 "min_inner_pwm": args.min_inner_pwm,
                 "validity_threshold": args.validity_threshold if has_validity_head else None,
                 "loss_patience": args.loss_patience if has_validity_head else None,

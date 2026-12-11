@@ -1,0 +1,34 @@
+{
+  "device": "cpu",
+  "param_count": 175535,
+  "best_epoch": 50,
+  "best_val_loss": 0.047455,
+  "test_loss": 0.072419,
+  "test_metrics": {
+    "x_mae_px": 115.8,
+    "y_mae_px": 21.64,
+    "euclid_mean_px": 123.0,
+    "euclid_median_px": 95.14,
+    "euclid_p90_px": 260.56,
+    "euclid_rmse_px": 164.66,
+    "validity_acc": 0.95,
+    "validity_tpr": 0.9649,
+    "validity_tnr": 0.6667
+  },
+  "config": {
+    "img_width": 224,
+    "img_height": 128,
+    "crop_top_frac": 0.15,
+    "epochs": 80,
+    "batch_size": 16,
+    "lr": 0.001,
+    "seed": 42,
+    "loss": "SmoothL1Loss(beta=0.05)",
+    "optimizer": "AdamW(weight_decay=1e-4)"
+  },
+  "samples": {
+    "train": 262,
+    "val": 56,
+    "test": 60
+  }
+}

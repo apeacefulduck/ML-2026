@@ -111,8 +111,36 @@
   - **Gözden Geçirilmiş `track_v2` Seti — Deney 12 (3 Aralık 2026, 03:27):**
     - `etiketler.csv` gözden geçirildi (`838 ok`, `762 skip`, `0 no_target`); `splits_v2_review/` (`train: 532`, `val: 118`, `test: 188`) oluşturuldu.
     - **Deney 12 (`lane_track_v2_review_224x128_best.pt`, en iyi epoch `28`):** Aynı `188` test karesinde `x_mae=89.77 px`, `y_mae=11.72 px`, `euclid_mean=92.33 px`, `euclid_median=72.77 px` (Deney 11 aynı `188` karede `euclid_mean=65.85 px`, `euclid_median=47.01 px`).
+  - **KitKat Modeli Fiziksel Pistte Tam Tur Ayarları (4 Aralık 2026, 04:07):**
+    - `checkpoints/lane_kitkat_224x128_best.pt` ile aracın pisti komple aldığı ilk çalışan parametre seti kaydedildi:
+      - `base_pwm=55`, `turn_boost=75`, `kp=10`, `kd=1.2`, `ema_alpha=0.7`, `deadband=0.04`, `corner_slowdown=0`, `min_corner_scale=0.6`, `min_outer_pwm=130`, `min_inner_pwm=-80`.
+    - Not: `base_pwm=55` kalkışta hafif itme gerektirdi; düz yoldaki sağ-sol salınımı ve ani tepkileri yumuşatmak için sonraki ince ayar önerisi `base_pwm=62`, `ema_alpha=0.45-0.50`, `kp=6.5-7.5`, `deadband=0.06`.
 - **Şu anki adım (Sırada / Açık Kalan İşler):**
   1. Ek `track_v2` eğitim/val oturumları (sağ/sol viraj kurtarma, düşük ışık ve `no_target` test oturumu dahil) toplanarak gerçek oturum-bazlı `val` ve `TNR` ölçümü.
   2. `lane_track_v2_exp1_224x128_best.pt` ile Jetson üzerinde fiziksel `track_v2` pist testi (`--ckpt checkpoints/lane_track_v2_exp1_224x128_best.pt --track-version track_v2`).
   3. **Jetson donanım doğrulaması (açık):** Jetson üzerinde encoder codec desteği, kayıt açık vs kapalı kontrol döngüsü FPS/gecikme karşılaştırması ve kameradan motora uçtan uca gecikme ölçümü.
   4. **İkinci paralel kol:** Tabela CNN'i (`SignCNN` — `STOP` ve `Yaya geçidi` sınıf + bbox) veri toplama, etiketleme ve sıfırdan eğitim (`P2`).
+
+
+---
+
+## 5. 9 Aralık 2026 — STOP Tabelası `SignCNN` Eğitimi, Testi ve Jetson Çift-Model CUDA Entegrasyonu
+
+- **Veri Doğrulama (`STOP_v1`):** `549/549` SHA256, `1280×720` boyut, kutu sınırı ve oturum ayrımı **0 hata** ile doğrulandı (`train: 268+126`, `val: 30+30`, `test: 50+45`).
+- **Eğitim (Windows GTX 1650 CUDA):** `ml/signs/` altında sıfırdan `SignCNN` (`526.350` param, `stride=8`, `384×216`, anchor-free, `num_classes` ayarlanabilir) eğitildi. En iyi epoch `56`, `val_AP50=1.0000`, `val_AP50:95=0.8773`, val PR eşiği `0.8371`. Checkpoint: `checkpoints/sign_stop_v1_384x216_best.pt`.
+- **Bağımsız Test:** `AP50=1.0000`, `AP50:95=0.8426`, `TP=50 / FP=0 / FN=0`, `50/50` pozitif (`23/23` kısmi, `27/27` tam), `0/45` negatif yanlış alarm.
+- **Jetson Entegrasyonu ve Ölçümler:** Checkpoint ve `ml/signs/` Jetson'a aktarıldı (SHA256 doğrulandı). Yedek `~/backups/rc_web_pre_stop_20261209/` altına alındı. `lane_autonomous_web.py`, `web_control.py` ve `live_page.html` güncellenerek hem `LaneCNN` (`lane_kitkatv3_224x128_best.pt`) hem `SignCNN` `cuda:0` FP32 üzerinde asenkron görsel gözlem moduna geçirildi.
+  - Müdahalesizlik testi (`test_non_interference.py`) ve `14/14` mevcut web/dataset testi geçti.
+  - Jetson `cuda:0` FP32 benchmark (200 kare): Lane tek başına `113.31 FPS`, Lane + Asenkron STOP `95.86 FPS` (`10.20/12.39 ms` p50/p95, `26.6 MiB` alloc).
+- **Kalan Kullanıcı Adımı:** Jetson'da `sudo systemctl restart rc-web.service` çalıştırılıp `http://192.168.1.188:8080/` üzerinden canlı önizleme ve gözetimli pist kontrolü yapılacak. Rapor: `experiments/sign_stop_v1/STOP_DENEY_RAPORU.md`.
+- **STOP'ta Anında Durma Eklendi (04:05):** Kullanıcı isteğiyle `ml/signs/stop_action.py` (`StopActionController`) eklenip Jetson `web_rc` dosyalarına entegre edildi (varsayılan: görür görmez `X` + `STOP_TABELASI` kilitli duruş + `START` sonrası `4 sn` cooldown; web arayüzünden `3 sn`/`5 sn` süreli durma veya yalnızca gözlem moduna tek tıkla geçiş). `test_stop_action.py` + `14/14` Jetson web testi geçti.
+
+---
+
+## 6. 9 Aralık 2026 (Akşam) — Yaya Geçidi (`crosswalk`) `SignCNN` Eğitimi, Testi ve Jetson Hazırlığı
+
+- **Veri Seti (`crosswalk_ready_20261209/data.yaml`):** Tek sınıf `crosswalk` (YOLO formatı, boş `.txt` dosyaları geçerli negatif). Hazır bölümler korundu: `train: 209 pozitif + 181 negatif (390)`, `validation: 29 + 18 (47)`, `test: 50 + 28 (78)`; tüm kareler `1280×720`.
+- **Mimari & Eğitim (Windows GTX 1650 CUDA):** Sıfırdan `SignCNN` (`526.350` param, `stride=8`, pretrained yok). Uzak/üst kenardaki ince (`28–48 px`) yaya geçitlerini korumak için üstten kırpma yapılmadan **`512×288`** (`scale=0.4`, `64×36` ızgara) seçildi; yatay aynalama (`hflip=True`) + parlaklık/kontrast/HSV/hareket bulanıklığı uygulandı. `batch_size=8` (OOM oluşmadı), `AdamW (lr=1e-3)` + `CosineAnnealingLR`, en iyi epoch **`56`** (74. epoch erken durdurma, `891.6 s`).
+- **Validation Eşik & NMS Seçimi:** Geniş yaya geçidi kutularındaki yan yana çift tahminleri bastırmak için validation üzerinde `nms_iou=0.20` ve `conf_thresh=0.20` seçildi (`val_neg_max=0.1182`, `val_pos_min=0.2186`, `val_AP50=0.9942`, `val_AP50:95=0.5217`, `val P=0.9655 / R=0.9655 / F1=0.9655`, `0/18` boş pist yanlış alarm, `10/10` ilk giriş tespiti). Checkpoint: `checkpoints/sign_crosswalk_v1_512x288_best.pt` (`SHA256: 6381aff81068ca95a6744bbfe297823a9b10ab38f94ff5d1b9787b826efc2619`).
+- **Bağımsız Test (`50` pozitif + `28` negatif):** `mAP50 = 0.7938`, `mAP50:95 = 0.3277`, `AP75 = 0.1953`, `Precision = 0.8261`, `Recall = 0.7600`, `F1 = 0.7917` (`TP=38 / FP=8 / FN=12`, IoU 0.50). **Negatif yanlış alarm: `0 / 28` (%0.0).** Aşama bazlı tespit (IoU≥0.50): İlk giriş `10/14` (`4` kaçırma), Belirgin görünüş `14/16` (`2` kaçırma), Kadrajdan çıkış `14/20` (`6` kaçırma). Not: `8` FP'nin tamamı boş pistte değil, pozitif karelerdeki `IoU < 0.50` konum kaymasıdır; eşik üstü kutu üretilen pozitif kare oranı `46/50` (%92.0).
+- **Jetson Hazırlığı:** `ml/signs/runtime_observer.py` içine `CrosswalkObserver` (yalnızca görsel gözlem, sürüşe müdahalesiz) ve `ml/signs/benchmark_jetson.py` içine `--crosswalk-ckpt` üçlü-model CUDA benchmark desteği eklendi (`test_stop_action` 5/5 geçti, `CrosswalkObserver` PC CUDA duman testi geçti). SSH (`192.168.1.188:22`) zaman aşımına uğradığı için Jetson entegrasyonu, gerçek üçlü FPS ölçümü ve saha testi beklemededir; kullanıcıya Jetson agent promptu verildi.

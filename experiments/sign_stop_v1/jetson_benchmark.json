@@ -1,0 +1,50 @@
+{
+  "device_name": "Orin",
+  "torch_version": "2.13.0+cu132",
+  "frame_source": "synthetic_1280x720",
+  "frames": 200,
+  "warmup": 30,
+  "verification": {
+    "lane_ckpt": "checkpoints/lane_kitkatv3_224x128_best.pt",
+    "lane_param_device": "cuda:0",
+    "lane_input_device": "cuda:0",
+    "sign_ckpt": "checkpoints/sign_stop_v1_384x216_best.pt",
+    "sign_param_device": "cuda:0",
+    "sign_input_device": "cuda:0",
+    "dtype": "fp32"
+  },
+  "lane_only_cuda": {
+    "control_fps": 113.31,
+    "gpu_ms_mean": 2.679,
+    "gpu_ms_p50": 2.674,
+    "gpu_ms_p95": 2.948,
+    "loop_ms_p50": 8.771,
+    "loop_ms_p95": 9.417,
+    "peak_alloc_mb": 17.69,
+    "peak_reserved_mb": 28.0
+  },
+  "dual_sync_cuda": {
+    "control_fps": 43.04,
+    "lane_gpu_ms_p50": 2.866,
+    "lane_gpu_ms_p95": 3.201,
+    "sign_gpu_ms_p50": 3.91,
+    "sign_gpu_ms_p95": 4.304,
+    "loop_ms_p50": 22.728,
+    "loop_ms_p95": 24.312,
+    "peak_alloc_mb": 20.39,
+    "peak_reserved_mb": 30.0
+  },
+  "dual_async_observer_cuda": {
+    "control_fps": 95.86,
+    "lane_gpu_ms_p50": 3.136,
+    "lane_gpu_ms_p95": 4.072,
+    "loop_ms_p50": 10.202,
+    "loop_ms_p95": 12.386,
+    "sign_processed_frames": 140,
+    "sign_dropped_frames": 58,
+    "sign_last_gpu_ms": 4.32,
+    "sign_last_total_ms": 14.65,
+    "peak_alloc_mb": 26.6,
+    "peak_reserved_mb": 34.0
+  }
+}

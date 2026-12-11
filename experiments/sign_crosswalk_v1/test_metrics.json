@@ -1,0 +1,915 @@
+{
+  "ckpt": "checkpoints\\sign_crosswalk_v1_512x288_best.pt",
+  "best_epoch": 56,
+  "input_size": [
+    512,
+    288
+  ],
+  "conf_thresh_from_val": 0.2,
+  "nms_iou": 0.2,
+  "mAP50": 0.7938,
+  "AP75": 0.1953,
+  "mAP50_95": 0.3277,
+  "per_iou_ap": {
+    "AP50": 0.7938,
+    "AP55": 0.7188,
+    "AP60": 0.5778,
+    "AP65": 0.4563,
+    "AP70": 0.3382,
+    "AP75": 0.1953,
+    "AP80": 0.1033,
+    "AP85": 0.0728,
+    "AP90": 0.02,
+    "AP95": 0.0006
+  },
+  "at_val_threshold_iou50": {
+    "tp": 38,
+    "fp": 8,
+    "fn": 12,
+    "precision": 0.8261,
+    "recall": 0.76,
+    "f1": 0.7917,
+    "pos_frames_detected": 38,
+    "pos_frames_total": 50,
+    "neg_frames_false_alarm": 0,
+    "neg_frames_total": 28
+  },
+  "stage_breakdown": {
+    "ilk_giris": {
+      "total": 14,
+      "detected": 10,
+      "missed": 4,
+      "missed_files": [
+        {
+          "file_name": "cw_00023_1d7d4f48.jpg",
+          "stage": "ilk_giris",
+          "gt_box_xyxy": [
+            66.2,
+            0.0,
+            534.0,
+            96.3
+          ],
+          "preds_above_thresh": [],
+          "top_raw_pred": {
+            "box_xyxy": [
+              86.2,
+              0.0,
+              614.7,
+              71.6
+            ],
+            "score": 0.0594
+          },
+          "max_raw_iou": 0.6304
+        },
+        {
+          "file_name": "cw_00024_ab4acaf3.jpg",
+          "stage": "ilk_giris",
+          "gt_box_xyxy": [
+            36.0,
+            0.0,
+            617.9,
+            133.0
+          ],
+          "preds_above_thresh": [],
+          "top_raw_pred": {
+            "box_xyxy": [
+              33.6,
+              1.1,
+              628.0,
+              114.7
+            ],
+            "score": 0.0931
+          },
+          "max_raw_iou": 0.8389
+        },
+        {
+          "file_name": "cw_00031_ab03c182.jpg",
+          "stage": "ilk_giris",
+          "gt_box_xyxy": [
+            547.1,
+            0.0,
+            1130.2,
+            47.8
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                749.3,
+                0.0,
+                1280.0,
+                65.9
+              ],
+              "score": 0.2099
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              749.3,
+              0.0,
+              1280.0,
+              65.9
+            ],
+            "score": 0.2099
+          },
+          "max_raw_iou": 0.5592
+        },
+        {
+          "file_name": "cw_00049_35f6bc48.jpg",
+          "stage": "ilk_giris",
+          "gt_box_xyxy": [
+            134.3,
+            0.0,
+            721.4,
+            152.7
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                305.8,
+                0.0,
+                874.6,
+                115.2
+              ],
+              "score": 0.3138
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              305.8,
+              0.0,
+              874.6,
+              115.2
+            ],
+            "score": 0.3138
+          },
+          "max_raw_iou": 0.4526
+        }
+      ],
+      "recall": 0.7143
+    },
+    "belirgin": {
+      "total": 16,
+      "detected": 14,
+      "missed": 2,
+      "missed_files": [
+        {
+          "file_name": "cw_00025_21b9096c.jpg",
+          "stage": "belirgin",
+          "gt_box_xyxy": [
+            0.0,
+            7.2,
+            604.8,
+            222.1
+          ],
+          "preds_above_thresh": [],
+          "top_raw_pred": {
+            "box_xyxy": [
+              0.0,
+              40.2,
+              585.2,
+              204.8
+            ],
+            "score": 0.1882
+          },
+          "max_raw_iou": 0.7411
+        },
+        {
+          "file_name": "cw_00026_f2ed7f80.jpg",
+          "stage": "belirgin",
+          "gt_box_xyxy": [
+            0.0,
+            51.8,
+            591.7,
+            294.2
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                104.5,
+                50.2,
+                796.0,
+                224.0
+              ],
+              "score": 0.2223
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              104.5,
+              50.2,
+              796.0,
+              224.0
+            ],
+            "score": 0.2223
+          },
+          "max_raw_iou": 0.4671
+        }
+      ],
+      "recall": 0.875
+    },
+    "cikis": {
+      "total": 20,
+      "detected": 14,
+      "missed": 6,
+      "missed_files": [
+        {
+          "file_name": "cw_00009_108572c1.jpg",
+          "stage": "cikis",
+          "gt_box_xyxy": [
+            159.2,
+            438.3,
+            1280.0,
+            720.0
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                517.3,
+                546.2,
+                1280.0,
+                720.0
+              ],
+              "score": 0.2501
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              517.3,
+              546.2,
+              1280.0,
+              720.0
+            ],
+            "score": 0.2501
+          },
+          "max_raw_iou": 0.5535
+        },
+        {
+          "file_name": "cw_00016_2d1f2949.jpg",
+          "stage": "cikis",
+          "gt_box_xyxy": [
+            0.0,
+            427.8,
+            1235.1,
+            720.0
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                0.0,
+                608.5,
+                608.8,
+                720.0
+              ],
+              "score": 0.2783
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              0.0,
+              608.5,
+              608.8,
+              720.0
+            ],
+            "score": 0.2783
+          },
+          "max_raw_iou": 0.6681
+        },
+        {
+          "file_name": "cw_00020_fadaab2f.jpg",
+          "stage": "cikis",
+          "gt_box_xyxy": [
+            36.0,
+            472.4,
+            1256.0,
+            720.0
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                0.0,
+                602.5,
+                650.0,
+                720.0
+              ],
+              "score": 0.2933
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              0.0,
+              602.5,
+              650.0,
+              720.0
+            ],
+            "score": 0.2933
+          },
+          "max_raw_iou": 0.6585
+        },
+        {
+          "file_name": "cw_00036_3381a400.jpg",
+          "stage": "cikis",
+          "gt_box_xyxy": [
+            70.1,
+            454.1,
+            1155.1,
+            720.0
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                420.8,
+                587.2,
+                1280.0,
+                720.0
+              ],
+              "score": 0.2834
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              420.8,
+              587.2,
+              1280.0,
+              720.0
+            ],
+            "score": 0.2834
+          },
+          "max_raw_iou": 0.6458
+        },
+        {
+          "file_name": "cw_00038_ee8dd363.jpg",
+          "stage": "cikis",
+          "gt_box_xyxy": [
+            125.1,
+            551.0,
+            768.5,
+            720.0
+          ],
+          "preds_above_thresh": [],
+          "top_raw_pred": {
+            "box_xyxy": [
+              139.4,
+              609.8,
+              1079.5,
+              714.4
+            ],
+            "score": 0.1568
+          },
+          "max_raw_iou": 0.4661
+        },
+        {
+          "file_name": "cw_00040_faeb166e.jpg",
+          "stage": "cikis",
+          "gt_box_xyxy": [
+            0.0,
+            638.8,
+            950.7,
+            720.0
+          ],
+          "preds_above_thresh": [
+            {
+              "box_xyxy": [
+                270.9,
+                613.2,
+                1189.1,
+                720.0
+              ],
+              "score": 0.3056
+            }
+          ],
+          "top_raw_pred": {
+            "box_xyxy": [
+              270.9,
+              613.2,
+              1189.1,
+              720.0
+            ],
+            "score": 0.3056
+          },
+          "max_raw_iou": 0.5221
+        }
+      ],
+      "recall": 0.7
+    }
+  },
+  "fn_errors": [
+    {
+      "file_name": "cw_00009_108572c1.jpg",
+      "stage": "cikis",
+      "gt_box_xyxy": [
+        159.2,
+        438.3,
+        1280.0,
+        720.0
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            517.3,
+            546.2,
+            1280.0,
+            720.0
+          ],
+          "score": 0.2501
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          517.3,
+          546.2,
+          1280.0,
+          720.0
+        ],
+        "score": 0.2501
+      },
+      "max_raw_iou": 0.5535
+    },
+    {
+      "file_name": "cw_00016_2d1f2949.jpg",
+      "stage": "cikis",
+      "gt_box_xyxy": [
+        0.0,
+        427.8,
+        1235.1,
+        720.0
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            0.0,
+            608.5,
+            608.8,
+            720.0
+          ],
+          "score": 0.2783
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          0.0,
+          608.5,
+          608.8,
+          720.0
+        ],
+        "score": 0.2783
+      },
+      "max_raw_iou": 0.6681
+    },
+    {
+      "file_name": "cw_00020_fadaab2f.jpg",
+      "stage": "cikis",
+      "gt_box_xyxy": [
+        36.0,
+        472.4,
+        1256.0,
+        720.0
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            0.0,
+            602.5,
+            650.0,
+            720.0
+          ],
+          "score": 0.2933
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          0.0,
+          602.5,
+          650.0,
+          720.0
+        ],
+        "score": 0.2933
+      },
+      "max_raw_iou": 0.6585
+    },
+    {
+      "file_name": "cw_00023_1d7d4f48.jpg",
+      "stage": "ilk_giris",
+      "gt_box_xyxy": [
+        66.2,
+        0.0,
+        534.0,
+        96.3
+      ],
+      "preds_above_thresh": [],
+      "top_raw_pred": {
+        "box_xyxy": [
+          86.2,
+          0.0,
+          614.7,
+          71.6
+        ],
+        "score": 0.0594
+      },
+      "max_raw_iou": 0.6304
+    },
+    {
+      "file_name": "cw_00024_ab4acaf3.jpg",
+      "stage": "ilk_giris",
+      "gt_box_xyxy": [
+        36.0,
+        0.0,
+        617.9,
+        133.0
+      ],
+      "preds_above_thresh": [],
+      "top_raw_pred": {
+        "box_xyxy": [
+          33.6,
+          1.1,
+          628.0,
+          114.7
+        ],
+        "score": 0.0931
+      },
+      "max_raw_iou": 0.8389
+    },
+    {
+      "file_name": "cw_00025_21b9096c.jpg",
+      "stage": "belirgin",
+      "gt_box_xyxy": [
+        0.0,
+        7.2,
+        604.8,
+        222.1
+      ],
+      "preds_above_thresh": [],
+      "top_raw_pred": {
+        "box_xyxy": [
+          0.0,
+          40.2,
+          585.2,
+          204.8
+        ],
+        "score": 0.1882
+      },
+      "max_raw_iou": 0.7411
+    },
+    {
+      "file_name": "cw_00026_f2ed7f80.jpg",
+      "stage": "belirgin",
+      "gt_box_xyxy": [
+        0.0,
+        51.8,
+        591.7,
+        294.2
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            104.5,
+            50.2,
+            796.0,
+            224.0
+          ],
+          "score": 0.2223
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          104.5,
+          50.2,
+          796.0,
+          224.0
+        ],
+        "score": 0.2223
+      },
+      "max_raw_iou": 0.4671
+    },
+    {
+      "file_name": "cw_00031_ab03c182.jpg",
+      "stage": "ilk_giris",
+      "gt_box_xyxy": [
+        547.1,
+        0.0,
+        1130.2,
+        47.8
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            749.3,
+            0.0,
+            1280.0,
+            65.9
+          ],
+          "score": 0.2099
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          749.3,
+          0.0,
+          1280.0,
+          65.9
+        ],
+        "score": 0.2099
+      },
+      "max_raw_iou": 0.5592
+    },
+    {
+      "file_name": "cw_00036_3381a400.jpg",
+      "stage": "cikis",
+      "gt_box_xyxy": [
+        70.1,
+        454.1,
+        1155.1,
+        720.0
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            420.8,
+            587.2,
+            1280.0,
+            720.0
+          ],
+          "score": 0.2834
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          420.8,
+          587.2,
+          1280.0,
+          720.0
+        ],
+        "score": 0.2834
+      },
+      "max_raw_iou": 0.6458
+    },
+    {
+      "file_name": "cw_00038_ee8dd363.jpg",
+      "stage": "cikis",
+      "gt_box_xyxy": [
+        125.1,
+        551.0,
+        768.5,
+        720.0
+      ],
+      "preds_above_thresh": [],
+      "top_raw_pred": {
+        "box_xyxy": [
+          139.4,
+          609.8,
+          1079.5,
+          714.4
+        ],
+        "score": 0.1568
+      },
+      "max_raw_iou": 0.4661
+    },
+    {
+      "file_name": "cw_00040_faeb166e.jpg",
+      "stage": "cikis",
+      "gt_box_xyxy": [
+        0.0,
+        638.8,
+        950.7,
+        720.0
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            270.9,
+            613.2,
+            1189.1,
+            720.0
+          ],
+          "score": 0.3056
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          270.9,
+          613.2,
+          1189.1,
+          720.0
+        ],
+        "score": 0.3056
+      },
+      "max_raw_iou": 0.5221
+    },
+    {
+      "file_name": "cw_00049_35f6bc48.jpg",
+      "stage": "ilk_giris",
+      "gt_box_xyxy": [
+        134.3,
+        0.0,
+        721.4,
+        152.7
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            305.8,
+            0.0,
+            874.6,
+            115.2
+          ],
+          "score": 0.3138
+        }
+      ],
+      "top_raw_pred": {
+        "box_xyxy": [
+          305.8,
+          0.0,
+          874.6,
+          115.2
+        ],
+        "score": 0.3138
+      },
+      "max_raw_iou": 0.4526
+    }
+  ],
+  "fp_errors": [
+    {
+      "file_name": "cw_00009_108572c1.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          159.2,
+          438.3,
+          1280.0,
+          720.0
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            517.3,
+            546.2,
+            1280.0,
+            720.0
+          ],
+          "score": 0.2501
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00016_2d1f2949.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          0.0,
+          427.8,
+          1235.1,
+          720.0
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            0.0,
+            608.5,
+            608.8,
+            720.0
+          ],
+          "score": 0.2783
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00020_fadaab2f.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          36.0,
+          472.4,
+          1256.0,
+          720.0
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            0.0,
+            602.5,
+            650.0,
+            720.0
+          ],
+          "score": 0.2933
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00026_f2ed7f80.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          0.0,
+          51.8,
+          591.7,
+          294.2
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            104.5,
+            50.2,
+            796.0,
+            224.0
+          ],
+          "score": 0.2223
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00031_ab03c182.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          547.1,
+          0.0,
+          1130.2,
+          47.8
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            749.3,
+            0.0,
+            1280.0,
+            65.9
+          ],
+          "score": 0.2099
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00036_3381a400.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          70.1,
+          454.1,
+          1155.1,
+          720.0
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            420.8,
+            587.2,
+            1280.0,
+            720.0
+          ],
+          "score": 0.2834
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00040_faeb166e.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          0.0,
+          638.8,
+          950.7,
+          720.0
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            270.9,
+            613.2,
+            1189.1,
+            720.0
+          ],
+          "score": 0.3056
+        }
+      ]
+    },
+    {
+      "file_name": "cw_00049_35f6bc48.jpg",
+      "is_positive_frame": true,
+      "gt_boxes_xyxy": [
+        [
+          134.3,
+          0.0,
+          721.4,
+          152.7
+        ]
+      ],
+      "preds_above_thresh": [
+        {
+          "box_xyxy": [
+            305.8,
+            0.0,
+            874.6,
+            115.2
+          ],
+          "score": 0.3138
+        }
+      ]
+    }
+  ]
+}

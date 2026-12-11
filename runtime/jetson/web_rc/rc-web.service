@@ -1,0 +1,18 @@
+[Unit]
+Description=RC arac web kontrolu
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=apeacefulduck
+WorkingDirectory=/home/apeacefulduck/ML-2026
+Environment=PYTHONPATH=/home/apeacefulduck/ML-2026
+EnvironmentFile=/home/apeacefulduck/Documents/ChatGPT/ml agent/web_rc/rc-web.env
+ExecStart=/home/apeacefulduck/otonom-arac/.venv/bin/python "/home/apeacefulduck/Documents/ChatGPT/ml agent/web_rc/lane_autonomous_web.py" --no-gui --ckpt checkpoints/lane_track_v2_relabel_224x128_best.pt --track-version track_v2 --port /dev/ttyACM0 --base-pwm 65
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

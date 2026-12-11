@@ -91,31 +91,6 @@ class LaneTargetDataset(Dataset):
 
         h, w = img.shape[:2]
 
-        if random.random() < 0.5:
-            img = cv2.flip(img, 1)
-            x_norm = 1.0 - x_norm
-
-        if self.aug_profile == "heavy" and random.random() < 0.65:
-            angle = random.uniform(-8.0, 8.0)
-            tx = random.uniform(-0.12, 0.12) * w
-            ty = random.uniform(-0.04, 0.04) * h
-            mat = cv2.getRotationMatrix2D((w * 0.5, h * 0.5), angle, 1.0)
-            mat[0, 2] += tx
-            mat[1, 2] += ty
-            img = cv2.warpAffine(
-                img,
-                mat,
-                (w, h),
-                flags=cv2.INTER_LINEAR,
-                borderMode=cv2.BORDER_REPLICATE,
-            )
-            px = x_norm * w
-            py = y_norm * h
-            new_x = mat[0, 0] * px + mat[0, 1] * py + mat[0, 2]
-            new_y = mat[1, 0] * px + mat[1, 1] * py + mat[1, 2]
-            x_norm = float(np.clip(new_x / w, 0.0, 1.0))
-            y_norm = float(np.clip(new_y / h, 0.0, 1.0))
-
         if random.random() < 0.7:
             alpha = random.uniform(0.75, 1.25) if self.aug_profile == "heavy" else random.uniform(0.85, 1.15)
             beta = random.uniform(-35.0, 35.0) if self.aug_profile == "heavy" else random.uniform(-20.0, 20.0)
@@ -133,14 +108,6 @@ class LaneTargetDataset(Dataset):
             img_f = img.astype(np.float32)
             img_f[mask == 1] *= shadow_factor
             img = np.clip(img_f, 0, 255).astype(np.uint8)
-
-        if self.aug_profile == "heavy" and random.random() < 0.30:
-            cw = random.randint(max(4, int(w * 0.10)), max(6, int(w * 0.22)))
-            ch = random.randint(max(4, int(h * 0.10)), max(6, int(h * 0.25)))
-            cx = random.randint(0, max(0, w - cw))
-            cy = random.randint(0, max(0, h - ch))
-            fill_val = int(np.mean(img))
-            img[cy : cy + ch, cx : cx + cw] = fill_val
 
         if random.random() < 0.2:
             img = cv2.GaussianBlur(img, (3, 3), 0)

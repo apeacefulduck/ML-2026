@@ -1,0 +1,26 @@
+{
+  "total_samples": 718,
+  "missing_files": 0,
+  "splits": {
+    "train": {
+      "samples": 526,
+      "sources": [
+        "yolduzeltme2 (contiguous 82%)",
+        "viraj_duzeltme (contiguous 82%)"
+      ]
+    },
+    "val": {
+      "samples": 116,
+      "sources": [
+        "yolduzeltme2 (contiguous 18% block)",
+        "viraj_duzeltme (contiguous 18% block)"
+      ]
+    },
+    "test": {
+      "samples": 76,
+      "sources": [
+        "test1 (100% held-out session 20261205_205517_183371_8358ffa0)"
+      ]
+    }
+  }
+}
