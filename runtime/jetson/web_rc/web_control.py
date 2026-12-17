@@ -22,13 +22,22 @@ DEFAULT_AUTO_CONFIG = {
     'turn_pwm_cap': 210,
     'kp': 8.5,
     'kd': 1.2,
-    'ema_alpha': 0.55,
-    'deadband': 0.06,
+    'ema_alpha': 0.4,
+    'deadband': 0.09,
     'corner_slowdown': 0.0,
     'min_corner_scale': 0.6,
-    'min_outer_pwm': 145,
+    'min_outer_pwm': 106,
     'min_inner_pwm': -80,
+    'start_boost_pwm': 105,
+    'start_boost_ms': 250,
+    'relaunch_boost': True,
     'ckpt': 'checkpoints/lane_kitkatv3_224x128_best.pt',
+}
+
+LEGACY_BOOST_CONFIG = {
+    'start_boost_pwm': 75,
+    'start_boost_ms': 1000,
+    'relaunch_boost': False,
 }
 
 AUTO_CONFIG_RULES = {
@@ -43,16 +52,20 @@ AUTO_CONFIG_RULES = {
     'min_corner_scale': (float, 0.1, 1.0),
     'min_outer_pwm': (int, 0, 255),
     'min_inner_pwm': (int, -120, 255),
+    'start_boost_pwm': (int, 0, 255),
+    'start_boost_ms': (int, 0, 2000),
+    'relaunch_boost': (bool,),
 }
 
 
 class Control:
-    def __init__(self, serial_port, token, auto_config=None, ckpt_dir=None, stop_root=None, stop_observer=None, stop_action=None, crosswalk_root=None, crosswalk_observer=None):
+    def __init__(self, serial_port, token, auto_config=None, ckpt_dir=None, stop_root=None, stop_observer=None, stop_action=None, crosswalk_root=None, crosswalk_observer=None, crosswalk_action=None):
         self.serial = serial_port
         self.token = token
         self.stop_observer = stop_observer
         self.stop_action = stop_action
         self.crosswalk_observer = crosswalk_observer
+        self.crosswalk_action = crosswalk_action
         self.lock = threading.RLock()
         self.running = False
         self.start_requested = False
@@ -144,10 +157,17 @@ class Control:
         if not isinstance(payload, dict):
             raise ValueError('auto_config')
         updates = {}
-        for key, (kind, lo, hi) in AUTO_CONFIG_RULES.items():
+        for key, rule in AUTO_CONFIG_RULES.items():
             if key not in payload:
                 continue
             val = payload[key]
+            kind = rule[0]
+            if kind is bool:
+                if not isinstance(val, bool):
+                    raise ValueError(key)
+                updates[key] = val
+                continue
+            _, lo, hi = rule
             if isinstance(val, bool):
                 raise ValueError(key)
             if kind is int:
@@ -239,24 +259,34 @@ class Control:
                 action_kwargs['hold_sec'] = float(hv)
             if 'confirm_frames' in payload:
                 cv = payload['confirm_frames']
-                if isinstance(cv, bool) or not isinstance(cv, int) or not (1 <= cv <= 10):
-                    raise ValueError('confirm_frames 1 ile 10 arasında tam sayı olmalıdır')
+                if isinstance(cv, bool) or not isinstance(cv, int) or not (1 <= cv <= 60):
+                    raise ValueError('confirm_frames 1 ile 60 arasında tam sayı olmalıdır')
                 action_kwargs['confirm_frames'] = cv
             if 'cooldown_sec' in payload:
                 cdv = payload['cooldown_sec']
                 if isinstance(cdv, bool) or not isinstance(cdv, (int, float)) or not math.isfinite(float(cdv)) or not (0.0 <= float(cdv) <= 30.0):
                     raise ValueError('cooldown_sec 0 ile 30 arasında olmalıdır')
                 action_kwargs['cooldown_sec'] = float(cdv)
+            if 'delay_sec' in payload:
+                dv = payload['delay_sec']
+                if isinstance(dv, bool) or not isinstance(dv, (int, float)) or not math.isfinite(float(dv)) or not (0.0 <= float(dv) <= 10.0):
+                    raise ValueError('delay_sec 0 ile 10 arasında olmalıdır')
+                action_kwargs['delay_sec'] = float(dv)
+            if 'min_score' in payload:
+                msv = payload['min_score']
+                if isinstance(msv, bool) or not isinstance(msv, (int, float)) or not math.isfinite(float(msv)) or not (0.0 <= float(msv) <= 1.0):
+                    raise ValueError('min_score 0 ile 1 arasında olmalıdır')
+                action_kwargs['min_score'] = float(msv)
             if action_kwargs:
                 self.stop_action.configure(**action_kwargs)
         snap = self.stop_observer.get_snapshot(0, time.monotonic())
         if self.stop_action is not None:
             snap['action_config'] = self.stop_action.get_config()
-            snap['mode_note'] = (
-                "STOP'ta otomatik durma AKTİF (görür görmez X)"
-                if self.stop_action.enabled
-                else "STOP gözlem modunda, sürüşe müdahale yok"
-            )
+            if self.stop_action.enabled:
+                delay_txt = f"{self.stop_action.delay_sec:.1f} sn gecikmeli X" if self.stop_action.delay_sec > 0.0 else "görür görmez X"
+                snap['mode_note'] = f"STOP'ta otomatik durma AKTİF ({delay_txt}, min_skor={self.stop_action.min_score:.2f})"
+            else:
+                snap['mode_note'] = "STOP gözlem modunda, sürüşe müdahale yok"
         return snap
 
     def set_crosswalk_obs_config(self, payload):
@@ -276,7 +306,48 @@ class Control:
             if not math.isfinite(fval) or not (0.05 <= fval <= 0.99):
                 raise ValueError('display_thresh 0.05 ile 0.99 arasında olmalıdır')
             self.crosswalk_observer.set_display_thresh(fval)
-        return self.crosswalk_observer.get_snapshot(0, time.monotonic())
+        if self.crosswalk_action is not None:
+            action_kwargs = {}
+            if 'action_enabled' in payload:
+                if not isinstance(payload['action_enabled'], bool):
+                    raise ValueError('action_enabled boolean olmalıdır')
+                action_kwargs['enabled'] = payload['action_enabled']
+            if 'hold_sec' in payload:
+                hv = payload['hold_sec']
+                if isinstance(hv, bool) or not isinstance(hv, (int, float)) or not math.isfinite(float(hv)) or not (0.0 <= float(hv) <= 30.0):
+                    raise ValueError('hold_sec 0 ile 30 arasında olmalıdır')
+                action_kwargs['hold_sec'] = float(hv)
+            if 'confirm_frames' in payload:
+                cv = payload['confirm_frames']
+                if isinstance(cv, bool) or not isinstance(cv, int) or not (1 <= cv <= 60):
+                    raise ValueError('confirm_frames 1 ile 60 arasında tam sayı olmalıdır')
+                action_kwargs['confirm_frames'] = cv
+            if 'cooldown_sec' in payload:
+                cdv = payload['cooldown_sec']
+                if isinstance(cdv, bool) or not isinstance(cdv, (int, float)) or not math.isfinite(float(cdv)) or not (0.0 <= float(cdv) <= 30.0):
+                    raise ValueError('cooldown_sec 0 ile 30 arasında olmalıdır')
+                action_kwargs['cooldown_sec'] = float(cdv)
+            if 'delay_sec' in payload:
+                dv = payload['delay_sec']
+                if isinstance(dv, bool) or not isinstance(dv, (int, float)) or not math.isfinite(float(dv)) or not (0.0 <= float(dv) <= 10.0):
+                    raise ValueError('delay_sec 0 ile 10 arasında olmalıdır')
+                action_kwargs['delay_sec'] = float(dv)
+            if 'min_score' in payload:
+                msv = payload['min_score']
+                if isinstance(msv, bool) or not isinstance(msv, (int, float)) or not math.isfinite(float(msv)) or not (0.0 <= float(msv) <= 1.0):
+                    raise ValueError('min_score 0 ile 1 arasında olmalıdır')
+                action_kwargs['min_score'] = float(msv)
+            if action_kwargs:
+                self.crosswalk_action.configure(**action_kwargs)
+        snap = self.crosswalk_observer.get_snapshot(0, time.monotonic())
+        if self.crosswalk_action is not None:
+            snap['action_config'] = self.crosswalk_action.get_config()
+            snap['mode_note'] = (
+                f"Yaya geçidinde otomatik durma AKTİF (gecikme={self.crosswalk_action.delay_sec:.1f}s)"
+                if self.crosswalk_action.enabled
+                else "Yalnızca gözlem (sürüşe müdahale yok)"
+            )
+        return snap
 
     def stop(self, reason):
         with self.lock:

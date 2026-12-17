@@ -213,6 +213,11 @@ code{font-family:var(--mono);font-size:12px;background:#1c222e;padding:1px 4px;b
           <input id="obs-thr-num" type="number" min="0.05" max="0.99" step="0.01" value="0.84" style="width:68px;padding:4px 6px" onchange="syncObsThr(this.value,true)">
         </label>
       </div>
+      <div class="fields" style="margin:8px 0 2px">
+        <label>Gecikme (sn)<input id="obs-delay-num" type="number" min="0" max="10" step="0.1" value="1.0" style="width:74px;padding:4px 6px" onchange="setStopParam('delay_sec',this.value,0,10,false)"></label>
+        <label>Min skor<input id="obs-min-score-num" type="number" min="0" max="1" step="0.01" value="0.70" style="width:74px;padding:4px 6px" onchange="setStopParam('min_score',this.value,0,1,false)"></label>
+        <label>Onay (kare)<input id="obs-confirm-num" type="number" min="1" max="60" step="1" value="1" style="width:74px;padding:4px 6px" onchange="setStopParam('confirm_frames',this.value,1,60,true)"></label>
+      </div>
       <div class="stats">
         <div class="stat"><small>Durum</small><b id="obs-act-state" style="font-size:13px">HAZIR</b></div>
         <div class="stat"><small>Tespit / Skor</small><b><span id="obs-count">0</span> · <span id="obs-score">0.00</span></b></div>
@@ -225,18 +230,33 @@ code{font-family:var(--mono);font-size:12px;background:#1c222e;padding:1px 4px;b
 
     <div class="subpanel" id="cw-obs-panel">
       <div class="top">
-        <h3>Yaya Geçidi Gözlem</h3>
+        <h3>Yaya Geçidi Algılama ve Durma</h3>
         <span id="cw-obs-status-badge" class="stop-badge st-unlabeled">BEKLENİYOR</span>
       </div>
-      <div id="cw-obs-mode-note" class="muted" style="font-size:12px;margin-bottom:8px">Yalnızca gözlem (sürüşe müdahale yok)</div>
+      <div id="cw-obs-mode-note" class="muted" style="font-size:12px;margin-bottom:8px">Yaya geçidinde otomatik durma AKTİF (gecikme=2.0s)</div>
       <div class="buttons">
         <button id="cw-obs-toggle-btn" onclick="toggleCwObs()">Yaya Geçidi Modeli: AÇIK</button>
-        <label style="display:flex;align-items:center;gap:8px;flex:1;min-width:160px">Eşik
+        <button id="cw-obs-action-btn" class="danger" onclick="toggleCwAction()">Yaya Otomatik Dur: AÇIK</button>
+        <select id="cw-obs-hold-sel" style="min-width:155px;padding:6px 8px" onchange="setCwHold(this.value)">
+          <option value="0">Tam dur</option>
+          <option value="2">2 sn</option>
+          <option value="3">3 sn</option>
+          <option value="5">5 sn</option>
+        </select>
+      </div>
+      <div class="buttons" style="margin-top:8px">
+        <label style="display:flex;align-items:center;gap:8px;width:100%">Eşik
           <input id="cw-obs-thr-rng" type="range" min="0.05" max="0.99" step="0.01" value="0.20" style="flex:1;padding:0;accent-color:var(--accent)" oninput="syncCwObsThr(this.value,false)" onchange="syncCwObsThr(this.value,true)">
           <input id="cw-obs-thr-num" type="number" min="0.05" max="0.99" step="0.01" value="0.20" style="width:68px;padding:4px 6px" onchange="syncCwObsThr(this.value,true)">
         </label>
       </div>
+      <div class="fields" style="margin:8px 0 2px">
+        <label>Gecikme (sn)<input id="cw-obs-delay-num" type="number" min="0" max="10" step="0.1" value="2.0" style="width:74px;padding:4px 6px" onchange="setCwParam('delay_sec',this.value,0,10,false)"></label>
+        <label>Min skor<input id="cw-obs-min-score-num" type="number" min="0" max="1" step="0.05" value="0.00" style="width:74px;padding:4px 6px" onchange="setCwParam('min_score',this.value,0,1,false)"></label>
+        <label>Onay (kare)<input id="cw-obs-confirm-num" type="number" min="1" max="60" step="1" value="1" style="width:74px;padding:4px 6px" onchange="setCwParam('confirm_frames',this.value,1,60,true)"></label>
+      </div>
       <div class="stats">
+        <div class="stat"><small>Durum</small><b id="cw-obs-act-state" style="font-size:13px">HAZIR</b></div>
         <div class="stat"><small>Tespit / Skor</small><b><span id="cw-obs-count">0</span> · <span id="cw-obs-score">0.00</span></b></div>
         <div class="stat"><small>Eşik / Yaş</small><b><span id="cw-obs-thr-val">-</span> · <span id="cw-obs-age">-</span></b></div>
         <div class="stat"><small>Performans</small><b id="cw-obs-perf" style="font-size:12px">-</b></div>
@@ -388,8 +408,10 @@ code{font-family:var(--mono);font-size:12px;background:#1c222e;padding:1px 4px;b
         <label style="display:grid;gap:4px">Model checkpoint (.pt)
           <select id="cfg-ckpt" onchange="markCfgDirty()"><option value="checkpoints/lane_kitkatv3_224x128_best.pt">checkpoints/lane_kitkatv3_224x128_best.pt</option></select>
         </label>
+        <label style="display:flex;align-items:center;gap:6px;align-self:flex-end;padding-bottom:6px"><input id="cfg-relaunch_boost" type="checkbox" checked style="width:auto" onchange="markCfgDirty()"> Duruştan tekrar kalkış boost (relaunch_boost)</label>
         <button class="primary" style="align-self:flex-end" onclick="applyAutoConfig()">Uygula</button>
         <button style="align-self:flex-end" onclick="resetAutoDefaults()">Varsayılanlar</button>
+        <button style="align-self:flex-end" onclick="applyLegacyBoost()">Eski Boost (75 / 1000ms)</button>
       </div>
     </div>
   </details>
@@ -568,20 +590,23 @@ const CFG_FIELDS=[
 ['turn_pwm_cap','Viraj dış teker tavan (turn_pwm_cap)',1,255,1,210,true],
 ['kp','Dönüş kazancı (kp)',0,15,0.1,8.5,false],
 ['kd','Sönümleme (kd)',0,10,0.1,1.2,false],
-['ema_alpha','Yumuşatma (ema_alpha)',0.05,1,0.05,0.55,false],
-['deadband','Düz tolerans (deadband)',0,0.25,0.01,0.06,false],
+['ema_alpha','Yumuşatma (ema_alpha)',0.05,1,0.05,0.4,false],
+['deadband','Düz tolerans (deadband)',0,0.25,0.01,0.09,false],
 ['corner_slowdown','Viraj yavaşlatma (corner_slowdown)',0,1,0.02,0.0,false],
 ['min_corner_scale','Viraj min çarpan (min_corner_scale)',0.1,1,0.05,0.6,false],
-['min_outer_pwm','Dış teker alt sınır (min_outer_pwm)',0,255,1,145,true],
-['min_inner_pwm','İç teker alt sınır (min_inner_pwm)',-120,255,1,-80,true]
+['min_outer_pwm','Dış teker alt sınır (min_outer_pwm)',0,255,1,106,true],
+['min_inner_pwm','İç teker alt sınır (min_inner_pwm)',-120,255,1,-80,true],
+['start_boost_pwm','Kalkış boost PWM (start_boost_pwm)',0,255,1,105,true],
+['start_boost_ms','Kalkış boost süresi ms (start_boost_ms)',0,2000,25,250,true]
 ];
 function buildCfgGrid(){let g=$('#cfg-grid');g.innerHTML=CFG_FIELDS.map(([k,lbl,mn,mx,st,def])=>`<div class="cfg-item"><label for="cfg-${k}"><span>${lbl}</span><small>${mn}–${mx}</small></label><div class="cfg-row"><input id="rng-${k}" type="range" min="${mn}" max="${mx}" step="${st}" value="${def}" oninput="syncPair('${k}',this.value)"><input id="cfg-${k}" type="number" min="${mn}" max="${mx}" step="${st}" value="${def}" oninput="syncPair('${k}',this.value)"></div></div>`).join('')}
 buildCfgGrid();
 function markCfgDirty(){cfgDirty=true;$('#cfg-state').textContent='Değişiklik bekliyor (Uygula)'}
 function syncPair(k,v){$('#rng-'+k).value=v;$('#cfg-'+k).value=v;markCfgDirty()}
-function syncAutoConfig(s){let list=s.checkpoints;if(Array.isArray(list)){let ck=JSON.stringify(list);if(ck!==lastCkptsKey){lastCkptsKey=ck;let sel=$('#cfg-ckpt'),prev=sel.value;sel.innerHTML=list.map(p=>`<option value="${p}">${p}</option>`).join('');if(prev&&list.includes(prev))sel.value=prev}}let cfg=s.auto_config;if(!cfg)return;if(!cfgDirty){let key=JSON.stringify(cfg);if(key!==lastCfgKey){lastCfgKey=key;for(const [k,,,,,,,isInt] of CFG_FIELDS){if(cfg[k]===undefined)continue;let val=isInt?String(Math.round(cfg[k])):String(cfg[k]);$('#cfg-'+k).value=val;$('#rng-'+k).value=val}if(cfg.ckpt)$('#cfg-ckpt').value=cfg.ckpt}}if(s.ckpt_loading)$('#cfg-state').textContent='Model yükleniyor…';else if(s.ckpt_error)$('#cfg-state').textContent='Model hatası: '+s.ckpt_error;else if(!cfgDirty)$('#cfg-state').textContent='Etkin · '+(cfg.ckpt||'').split('/').pop()}
-async function applyAutoConfig(){let payload={ckpt:$('#cfg-ckpt').value};for(const [k,lbl,mn,mx,,,isInt] of CFG_FIELDS){let v=Number($('#cfg-'+k).value);if(!Number.isFinite(v)||v<mn||v>mx){$('#message').textContent=lbl+' aralık dışında ('+mn+'–'+mx+').';return}payload[k]=isInt?Math.round(v):v}try{let s=await call('/auto-config',payload);cfgDirty=false;lastCfgKey='';syncAutoConfig(s);$('#message').textContent='Kontrol parametreleri uygulandı.'}catch(e){$('#message').textContent=e.message}}
-async function resetAutoDefaults(){for(const [k,,,,,def] of CFG_FIELDS){$('#cfg-'+k).value=def;$('#rng-'+k).value=def}$('#cfg-ckpt').value='checkpoints/lane_kitkatv3_224x128_best.pt';markCfgDirty();await applyAutoConfig()}
+function syncAutoConfig(s){let list=s.checkpoints;if(Array.isArray(list)){let ck=JSON.stringify(list);if(ck!==lastCkptsKey){lastCkptsKey=ck;let sel=$('#cfg-ckpt'),prev=sel.value;sel.innerHTML=list.map(p=>`<option value="${p}">${p}</option>`).join('');if(prev&&list.includes(prev))sel.value=prev}}let cfg=s.auto_config;if(!cfg)return;if(!cfgDirty){let key=JSON.stringify(cfg);if(key!==lastCfgKey){lastCfgKey=key;for(const [k,,,,,,,isInt] of CFG_FIELDS){if(cfg[k]===undefined)continue;let val=isInt?String(Math.round(cfg[k])):String(cfg[k]);$('#cfg-'+k).value=val;$('#rng-'+k).value=val}if(cfg.relaunch_boost!==undefined)$('#cfg-relaunch_boost').checked=Boolean(cfg.relaunch_boost);if(cfg.ckpt)$('#cfg-ckpt').value=cfg.ckpt}}if(s.ckpt_loading)$('#cfg-state').textContent='Model yükleniyor…';else if(s.ckpt_error)$('#cfg-state').textContent='Model hatası: '+s.ckpt_error;else if(!cfgDirty)$('#cfg-state').textContent='Etkin · '+(cfg.ckpt||'').split('/').pop()}
+async function applyAutoConfig(){let payload={ckpt:$('#cfg-ckpt').value,relaunch_boost:$('#cfg-relaunch_boost').checked};for(const [k,lbl,mn,mx,,,isInt] of CFG_FIELDS){let v=Number($('#cfg-'+k).value);if(!Number.isFinite(v)||v<mn||v>mx){$('#message').textContent=lbl+' aralık dışında ('+mn+'–'+mx+').';return}payload[k]=isInt?Math.round(v):v}try{let s=await call('/auto-config',payload);cfgDirty=false;lastCfgKey='';syncAutoConfig(s);$('#message').textContent='Kontrol parametreleri uygulandı.'}catch(e){$('#message').textContent=e.message}}
+async function resetAutoDefaults(){for(const [k,,,,,def] of CFG_FIELDS){$('#cfg-'+k).value=def;$('#rng-'+k).value=def}$('#cfg-relaunch_boost').checked=true;$('#cfg-ckpt').value='checkpoints/lane_kitkatv3_224x128_best.pt';markCfgDirty();await applyAutoConfig()}
+async function applyLegacyBoost(){$('#cfg-start_boost_pwm').value=75;$('#rng-start_boost_pwm').value=75;$('#cfg-start_boost_ms').value=1000;$('#rng-start_boost_ms').value=1000;$('#cfg-relaunch_boost').checked=false;markCfgDirty();await applyAutoConfig()}
 async function call(path,body={}){let r=await fetch(path,{method:'POST',headers:{'X-RC-Token':token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});if(!r.ok){let msg='İşlem kabul edilmedi ('+r.status+')';try{let d=await r.json();if(d&&d.error)msg=d.error}catch(_){}throw Error(msg)}return r.json()}
 async function act(path,body){try{await call(path,body);await heartbeat()}catch(e){$('#message').textContent=e.message}}
 async function setMode(m){held=null;shown=null;uiMode=m;if(m!=='stop'&&stopFrozen){await stopFreezeCancel()}if(m!=='crosswalk'&&cwFrozen){await cwFreezeCancel()}await act('/mode',{mode:m});if(m==='stop'){await stopRefreshSessions(true)}if(m==='crosswalk'){await cwRefreshSessions(true)}}
@@ -594,7 +619,7 @@ let cwSessionId=null,cwSessionData=null,cwFrameIdx=0,cwEditBoxes=[],cwLabelImg=n
 let cwFrozen=null,cwFreezeBoxes=[],cwFreezeSel=-1,cwFreezeInteract=null,cwSessionsLoaded=false,cwLastTotal=-1,cwSelectedIds=new Set();
 let cwDrawClass='crosswalk',cwZoomed=false,cwManualArmed=false;
 let obsEnabledState=true,obsActionState=true,obsThrDirty=false;
-let cwObsEnabledState=true,cwObsThrDirty=false;
+let cwObsEnabledState=true,cwObsActionState=true,cwObsThrDirty=false;
 
 async function toggleStopObs(){
   try{
@@ -611,6 +636,15 @@ async function toggleStopAction(){
 async function setStopHold(v){
   try{
     let r=await call('/stop-obs-config',{hold_sec:Number(v||0)});
+    if(r&&r.stop_obs)syncStopObsUI({stop_obs:r.stop_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function setStopParam(key,v,mn,mx,isInt){
+  let n=Number(v);
+  if(!Number.isFinite(n))return;
+  n=Math.max(mn,Math.min(mx,isInt?Math.round(n):n));
+  try{
+    let r=await call('/stop-obs-config',{[key]:n});
     if(r&&r.stop_obs)syncStopObsUI({stop_obs:r.stop_obs});
   }catch(e){$('#message').textContent=e.message}
 }
@@ -646,13 +680,24 @@ function syncStopObsUI(details){
     let hs=String(Math.round(ac.hold_sec));
     if(['0','3','5'].includes(hs))$('#obs-hold-sel').value=hs;
   }
+  let dEl=$('#obs-delay-num');
+  if(dEl&&ac.delay_sec!==undefined&&document.activeElement!==dEl)dEl.value=Number(ac.delay_sec).toFixed(1);
+  let msEl=$('#obs-min-score-num');
+  if(msEl&&ac.min_score!==undefined&&document.activeElement!==msEl)msEl.value=Number(ac.min_score).toFixed(2);
+  let cfEl=$('#obs-confirm-num');
+  if(cfEl&&ac.confirm_frames!==undefined&&document.activeElement!==cfEl)cfEl.value=String(Math.round(ac.confirm_frames));
   if(o.mode_note)$('#obs-mode-note').textContent=o.mode_note;
   let ad=o.action_decision||{};
-  let stMap={OFF:'GÖZLEM',ARMED:'HAZIR',STOPPED_LATCH:'STOP DURDU (START bekle)',HOLDING:'BEKLEME ('+(ad.hold_remaining_s||0)+'s)',COOLDOWN:'SOĞUMA ('+(ad.cooldown_remaining_s||0)+'s)'};
+  let stMap={OFF:'GÖZLEM',ARMED:'HAZIR',DELAYING:'GECİKME ('+Number(ad.delay_remaining_s||0).toFixed(1)+'s)',STOPPED_LATCH:'STOP DURDU (START bekle)',HOLDING:'BEKLEME ('+(ad.hold_remaining_s||0)+'s)',COOLDOWN:'SOĞUMA ('+(ad.cooldown_remaining_s||0)+'s)'};
   $('#obs-act-state').textContent=stMap[ad.state]||ad.state||'HAZIR';
   let badge=$('#obs-status-badge');
-  badge.className='stop-badge '+(o.status==='detected'?'st-stop':o.status==='no_detection'?'st-negative':o.status==='error'?'st-skip':'st-unlabeled');
-  badge.textContent=o.status==='detected'?'TESPİT VAR':o.status==='no_detection'?'TESPİT YOK':o.status==='error'?'HATA':'MODEL KAPALI';
+  if(ad.state==='DELAYING'){
+    badge.className='stop-badge st-skip';
+    badge.textContent='GECİKME '+Number(ad.delay_remaining_s||0).toFixed(1)+'s';
+  }else{
+    badge.className='stop-badge '+(o.status==='detected'?'st-stop':o.status==='no_detection'?'st-negative':o.status==='error'?'st-skip':'st-unlabeled');
+    badge.textContent=o.status==='detected'?'TESPİT VAR':o.status==='no_detection'?'TESPİT YOK':o.status==='error'?'HATA':'MODEL KAPALI';
+  }
   $('#obs-count').textContent=String(o.count||0);
   $('#obs-score').textContent=Number(o.max_score||0).toFixed(2);
   $('#obs-thr-val').textContent=o.display_thresh!==undefined?Number(o.display_thresh).toFixed(2):'-';
@@ -669,6 +714,27 @@ function syncStopObsUI(details){
 async function toggleCwObs(){
   try{
     let r=await call('/crosswalk-obs-config',{enabled:!cwObsEnabledState});
+    if(r&&r.crosswalk_obs)syncCwObsUI({crosswalk_obs:r.crosswalk_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function toggleCwAction(){
+  try{
+    let r=await call('/crosswalk-obs-config',{action_enabled:!cwObsActionState});
+    if(r&&r.crosswalk_obs)syncCwObsUI({crosswalk_obs:r.crosswalk_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function setCwHold(v){
+  try{
+    let r=await call('/crosswalk-obs-config',{hold_sec:Number(v||0)});
+    if(r&&r.crosswalk_obs)syncCwObsUI({crosswalk_obs:r.crosswalk_obs});
+  }catch(e){$('#message').textContent=e.message}
+}
+async function setCwParam(key,v,mn,mx,isInt){
+  let n=Number(v);
+  if(!Number.isFinite(n))return;
+  n=Math.max(mn,Math.min(mx,isInt?Math.round(n):n));
+  try{
+    let r=await call('/crosswalk-obs-config',{[key]:n});
     if(r&&r.crosswalk_obs)syncCwObsUI({crosswalk_obs:r.crosswalk_obs});
   }catch(e){$('#message').textContent=e.message}
 }
@@ -693,10 +759,43 @@ function syncCwObsUI(details){
   let btn=$('#cw-obs-toggle-btn');
   btn.textContent=cwObsEnabledState?'Yaya Geçidi Modeli: AÇIK':'Yaya Geçidi Modeli: KAPALI';
   btn.classList.toggle('primary',cwObsEnabledState);
+  let cac=o.action_config||{};
+  cwObsActionState=!!cac.enabled;
+  let cabtn=$('#cw-obs-action-btn');
+  if(cabtn){
+    cabtn.textContent=cwObsActionState?'Yaya Otomatik Dur: AÇIK':'Yaya Otomatik Dur: KAPALI';
+    cabtn.classList.toggle('danger',cwObsActionState);
+  }
+  let holdEl=$('#cw-obs-hold-sel');
+  if(holdEl&&cac.hold_sec!==undefined&&document.activeElement!==holdEl){
+    let hs=String(Math.round(cac.hold_sec));
+    if(['0','2','3','5'].includes(hs))holdEl.value=hs;
+  }
+  let dEl=$('#cw-obs-delay-num');
+  if(dEl&&cac.delay_sec!==undefined&&document.activeElement!==dEl)dEl.value=Number(cac.delay_sec).toFixed(1);
+  let msEl=$('#cw-obs-min-score-num');
+  if(msEl&&cac.min_score!==undefined&&document.activeElement!==msEl)msEl.value=Number(cac.min_score).toFixed(2);
+  let cfEl=$('#cw-obs-confirm-num');
+  if(cfEl&&cac.confirm_frames!==undefined&&document.activeElement!==cfEl)cfEl.value=String(Math.round(cac.confirm_frames));
   if(o.mode_note)$('#cw-obs-mode-note').textContent=o.mode_note;
+  let cad=o.action_decision||{};
+  let stMap={OFF:'GÖZLEM',ARMED:'HAZIR',DELAYING:'GECİKME ('+Number(cad.delay_remaining_s||0).toFixed(1)+'s)',STOPPED_LATCH:'YAYA DURDU (START bekle)',HOLDING:'BEKLEME ('+Number(cad.hold_remaining_s||0).toFixed(1)+'s)',COOLDOWN:'SOĞUMA ('+Number(cad.cooldown_remaining_s||0).toFixed(1)+'s)'};
+  let stEl=$('#cw-obs-act-state');
+  if(stEl)stEl.textContent=stMap[cad.state]||cad.state||'HAZIR';
   let badge=$('#cw-obs-status-badge');
-  badge.className='stop-badge '+(o.status==='detected'?'st-stop':o.status==='no_detection'?'st-negative':o.status==='error'?'st-skip':'st-unlabeled');
-  badge.textContent=o.status==='detected'?'YAYA GEÇİDİ':o.status==='no_detection'?'TESPİT YOK':o.status==='error'?'HATA':'MODEL KAPALI';
+  if(cad.state==='DELAYING'){
+    badge.className='stop-badge st-skip';
+    badge.textContent='GECİKME '+Number(cad.delay_remaining_s||0).toFixed(1)+'s';
+  }else if(cad.state==='HOLDING'){
+    badge.className='stop-badge st-stop';
+    badge.textContent='BEKLEME '+Number(cad.hold_remaining_s||0).toFixed(1)+'s';
+  }else if(cad.state==='COOLDOWN'){
+    badge.className='stop-badge st-negative';
+    badge.textContent='SOĞUMA '+Number(cad.cooldown_remaining_s||0).toFixed(1)+'s';
+  }else{
+    badge.className='stop-badge '+(o.status==='detected'?'st-stop':o.status==='no_detection'?'st-negative':o.status==='error'?'st-skip':'st-unlabeled');
+    badge.textContent=o.status==='detected'?'YAYA GEÇİDİ':o.status==='no_detection'?'TESPİT YOK':o.status==='error'?'HATA':'MODEL KAPALI';
+  }
   $('#cw-obs-count').textContent=String(o.count||0);
   $('#cw-obs-score').textContent=Number(o.max_score||0).toFixed(2);
   $('#cw-obs-thr-val').textContent=o.display_thresh!==undefined?Number(o.display_thresh).toFixed(2):'-';

@@ -31,6 +31,7 @@ import numpy as np
 import torch
 
 from ml.lane.model import LaneCNN
+from ml.signs.crosswalk_action import CrosswalkActionController
 from ml.signs.runtime_observer import CrosswalkObserver, StopSignObserver
 from ml.signs.stop_action import StopActionController
 from start_boost import StartBoost
@@ -749,13 +750,20 @@ def render_control_dashboard(
 
         act_cfg = stop_obs.get("action_config") or {}
         act_dec = stop_obs.get("action_decision") or {}
-        act_tag = f"DURMA:{act_dec.get('state', 'ARMED')}" if act_cfg.get("enabled", False) else "GOZLEM"
+        act_state = act_dec.get("state", "ARMED")
+        if act_cfg.get("enabled", False):
+            if act_state == "DELAYING":
+                act_tag = f"GEC:{float(act_dec.get('delay_remaining_s', 0.0)):.1f}s"
+            else:
+                act_tag = f"DURMA:{act_state}"
+        else:
+            act_tag = "GOZLEM"
         if st == "detected":
             stop_summary = f"STOP[{act_tag}]: TESPIT {stop_obs.get('max_score', 0.0):.2f}"
-            stop_col = (80, 100, 255)
+            stop_col = (40, 185, 255) if act_state == "DELAYING" else (80, 100, 255)
         elif st == "no_detection":
             stop_summary = f"STOP[{act_tag}]: YOK ({stop_obs.get('gpu_ms', 0.0):.1f}ms)"
-            stop_col = (155, 200, 165)
+            stop_col = (40, 185, 255) if act_state == "DELAYING" else (155, 200, 165)
         elif st == "error":
             stop_summary = f"STOP: HATA"
             stop_col = (60, 160, 255)
@@ -780,12 +788,30 @@ def render_control_dashboard(
             cv2.rectangle(canvas, (bx1, ly - lth - 6), (bx1 + ltw + 8, ly), (245, 195, 40), -1)
             cv2.putText(canvas, lbl, (bx1 + 4, ly - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (15, 15, 15), 1, cv2.LINE_AA)
 
+        cw_act_cfg = crosswalk_obs.get("action_config") or {}
+        cw_act_dec = crosswalk_obs.get("action_decision") or {}
+        cw_act_st = cw_act_dec.get("state", "ARMED")
+        if cw_act_cfg.get("enabled", False):
+            if cw_act_st == "DELAYING":
+                cw_tag = f"GEC:{float(cw_act_dec.get('delay_remaining_s', 0.0)):.1f}s"
+            elif cw_act_st == "HOLDING":
+                cw_tag = f"BEK:{float(cw_act_dec.get('hold_remaining_s', 0.0)):.1f}s"
+            elif cw_act_st == "COOLDOWN":
+                cw_tag = f"CD:{float(cw_act_dec.get('cooldown_remaining_s', 0.0)):.1f}s"
+            elif cw_act_st == "STOPPED_LATCH":
+                cw_tag = "DUR"
+            elif cw_act_st == "OFF":
+                cw_tag = "KAPALI"
+            else:
+                cw_tag = "ACIK"
+        else:
+            cw_tag = "KAPALI"
         if cw_st == "detected" and not cw_stale:
-            cw_summary = f"YAYA: TESPIT {crosswalk_obs.get('max_score', 0.0):.2f}"
+            cw_summary = f"YAYA[{cw_tag}]: TESPIT {crosswalk_obs.get('max_score', 0.0):.2f}"
             cw_col = (245, 210, 80)
         elif cw_st == "no_detection":
-            cw_summary = f"YAYA: YOK ({crosswalk_obs.get('gpu_ms', 0.0):.1f}ms)"
-            cw_col = (155, 200, 165)
+            cw_summary = f"YAYA[{cw_tag}]: YOK ({crosswalk_obs.get('gpu_ms', 0.0):.1f}ms)"
+            cw_col = (245, 210, 80) if cw_act_st in ("DELAYING", "HOLDING", "STOPPED_LATCH") else (155, 200, 165)
         elif cw_st == "error":
             cw_summary = "YAYA: HATA"
             cw_col = (60, 160, 255)
@@ -870,7 +896,7 @@ def main() -> None:
     parser.add_argument("--no-v4l2", action="store_true", help="V4L2 yerine varsayilan kamera backend.")
     parser.add_argument("--cpu", action="store_true", help="CUDA yerine CPU kullan.")
     parser.add_argument("--use-trt", action="store_true", help="Serit modeli icin varsa TensorRT FP16 motorunu kullan (varsayilan PyTorch CUDA FP32).")
-    parser.add_argument("--stop-ckpt", type=Path, default=Path("checkpoints/sign_stop_v1_384x216_best.pt"), help="STOP gozlem modeli checkpoint yolu.")
+    parser.add_argument("--stop-ckpt", type=Path, default=Path("checkpoints/sign_stop_v2_512x288_best.pt"), help="STOP gozlem modeli checkpoint yolu.")
     parser.add_argument("--no-stop", action="store_true", help="Baslangicta STOP gozlem modelini kapali baslat.")
     parser.add_argument("--stop-thresh", type=float, default=None, help="STOP goruntuleme/tetikleme esigi (varsayilan checkpoint esigi).")
     parser.add_argument("--stop-min-interval", type=float, default=0.0, help="STOP cikarimi arasi minimum sure (sn).")
@@ -878,11 +904,19 @@ def main() -> None:
     parser.add_argument("--stop-confirm-frames", type=int, default=1, help="STOP durmasi icin ardisik tespit karesi (1=gorur gormez dur).")
     parser.add_argument("--stop-hold-sec", type=float, default=0.0, help="STOP durma suresi (0=tam dur ve START bekle, >0=sureli durup devam et).")
     parser.add_argument("--stop-cooldown-sec", type=float, default=4.0, help="Yeniden baslatma sonrasi ayni STOP tabelasini yoksayma suresi (sn).")
-    parser.add_argument("--crosswalk-ckpt", type=Path, default=Path("checkpoints/sign_crosswalk_v1_512x288_best.pt"), help="Yaya gecidi gozlem modeli checkpoint yolu.")
+    parser.add_argument("--stop-delay-sec", type=float, default=1.0, help="STOP tespitinden durmaya gecmeden onceki gecikme suresi (sn).")
+    parser.add_argument("--stop-min-score", type=float, default=0.70, help="STOP durma tetiklemesi icin minimum guven skoru (0.0-1.0).")
+    parser.add_argument("--crosswalk-ckpt", type=Path, default=Path("checkpoints/sign_crosswalk_v2_512x288_best.pt"), help="Yaya gecidi gozlem modeli checkpoint yolu.")
     parser.add_argument("--no-crosswalk", action="store_true", help="Baslangicta yaya gecidi gozlem modelini kapali baslat.")
     parser.add_argument("--crosswalk-thresh", type=float, default=None, help="Yaya gecidi goruntuleme esigi (varsayilan checkpoint esigi: 0.20).")
     parser.add_argument("--crosswalk-nms-iou", type=float, default=None, help="Yaya gecidi NMS IoU esigi (varsayilan checkpoint esigi: 0.20).")
     parser.add_argument("--crosswalk-min-interval", type=float, default=0.0, help="Yaya gecidi cikarimi arasi minimum sure (sn).")
+    parser.add_argument("--crosswalk-action-off", action="store_true", help="Yaya gecidi goruldugunde otomatik durmayi kapat (yalnizca gozlem).")
+    parser.add_argument("--crosswalk-confirm-frames", type=int, default=1, help="Yaya gecidi durmasi icin ardisik tespit karesi.")
+    parser.add_argument("--crosswalk-delay-sec", type=float, default=2.0, help="Yaya gecidi tespitinden durmaya gecmeden onceki gecikme suresi (sn).")
+    parser.add_argument("--crosswalk-min-score", type=float, default=0.0, help="Yaya gecidi durma tetiklemesi icin minimum guven skoru (0.0-1.0).")
+    parser.add_argument("--crosswalk-hold-sec", type=float, default=0.0, help="Yaya gecidi durma suresi (0=tam dur ve START bekle, >0=sureli durup devam et).")
+    parser.add_argument("--crosswalk-cooldown-sec", type=float, default=4.0, help="Yeniden baslatma sonrasi ayni yaya gecidini yoksayma suresi (sn).")
     parser.add_argument("--track-version", type=str, default="track_v1", help="Pist surumu metadata etiketi (orn. track_v2).")
     parser.add_argument("--web-token", default=os.environ.get("RC_WEB_TOKEN"))
     parser.add_argument("--web-port", type=int, default=8080)
@@ -919,12 +953,15 @@ def main() -> None:
         confirm_frames=args.stop_confirm_frames,
         hold_sec=args.stop_hold_sec,
         cooldown_sec=args.stop_cooldown_sec,
+        delay_sec=args.stop_delay_sec,
+        min_score=args.stop_min_score,
     )
     if stop_observer.model is not None:
         print(
             f"STOP modeli yuklendi ({stop_observer.param_device}, input={stop_observer.input_device}, {stop_observer.dtype_str}) "
             f"| Giris: {stop_observer.input_w}x{stop_observer.input_h} | Esik: {stop_observer.display_thresh:.3f} "
-            f"| Otomatik durma: {'ACIK' if stop_action.enabled else 'KAPALI'} (confirm={stop_action.confirm_frames}, hold={stop_action.hold_sec}s, cooldown={stop_action.cooldown_sec}s)"
+            f"| Otomatik durma: {'ACIK' if stop_action.enabled else 'KAPALI'} "
+            f"(confirm={stop_action.confirm_frames}, delay={stop_action.delay_sec}s, min_score={stop_action.min_score:.2f}, hold={stop_action.hold_sec}s, cooldown={stop_action.cooldown_sec}s)"
         )
     else:
         print(f"[UYARI] STOP modeli aktif degil: {stop_observer.get_snapshot(0, time.monotonic()).get('error')}")
@@ -937,11 +974,20 @@ def main() -> None:
         min_interval_s=args.crosswalk_min_interval,
         device_str="cuda:0",
     )
+    crosswalk_action = CrosswalkActionController(
+        enabled=(not args.crosswalk_action_off) and (crosswalk_observer.model is not None),
+        confirm_frames=args.crosswalk_confirm_frames,
+        hold_sec=args.crosswalk_hold_sec,
+        cooldown_sec=args.crosswalk_cooldown_sec,
+        delay_sec=args.crosswalk_delay_sec,
+        min_score=args.crosswalk_min_score,
+    )
     if crosswalk_observer.model is not None:
         print(
             f"Yaya gecidi modeli yuklendi ({crosswalk_observer.param_device}, input={crosswalk_observer.input_device}, {crosswalk_observer.dtype_str}) "
             f"| Giris: {crosswalk_observer.input_w}x{crosswalk_observer.input_h} | Esik: {crosswalk_observer.display_thresh:.3f} "
-            f"| NMS IoU: {crosswalk_observer.nms_iou:.2f} | Mod: YALNIZCA GOZLEM"
+            f"| NMS IoU: {crosswalk_observer.nms_iou:.2f} | Otomatik durma: {'ACIK' if crosswalk_action.enabled else 'KAPALI'} "
+            f"(confirm={crosswalk_action.confirm_frames}, delay={crosswalk_action.delay_sec}s, min_score={crosswalk_action.min_score:.2f}, hold={crosswalk_action.hold_sec}s, cooldown={crosswalk_action.cooldown_sec}s)"
         )
     else:
         print(f"[UYARI] Yaya gecidi modeli aktif degil: {crosswalk_observer.get_snapshot(0, time.monotonic()).get('error')}")
@@ -1038,12 +1084,14 @@ def main() -> None:
         stop_observer=stop_observer,
         stop_action=stop_action,
         crosswalk_observer=crosswalk_observer,
+        crosswalk_action=crosswalk_action,
     )
     server = serve(web_control, "0.0.0.0", args.web_port)
     prev_paused = ui_state.paused
+    was_stopped = True
     frame_id = 0
     tracker = LaneControlTracker()
-    startup_boost = StartBoost(duration_ms=1000, start_pwm=70, base_pwm=args.base_pwm, max_pwm=args.base_pwm + args.turn_boost)
+    startup_boost = StartBoost(duration_ms=250, start_pwm=105, base_pwm=args.base_pwm, max_pwm=args.turn_pwm_cap)
     full_turn_pwm = min(args.turn_pwm_cap, args.base_pwm + args.turn_boost)
     left_hold = LeftTurnHold(full_turn_pwm) if (
         args.mode == "pwm" and (args.base_pwm, args.turn_boost) in ((60, 75), (60, 90), (55, 95), (50, 100), (40, 110), (47, 103))
@@ -1115,9 +1163,13 @@ def main() -> None:
             eff_min_corner_scale = float(cfg["min_corner_scale"])
             eff_min_outer_pwm = int(cfg["min_outer_pwm"])
             eff_min_inner_pwm = int(cfg["min_inner_pwm"])
+            eff_boost_pwm = int(cfg["start_boost_pwm"])
+            eff_boost_ms = int(cfg["start_boost_ms"])
+            eff_relaunch_boost = bool(cfg["relaunch_boost"])
             startup_boost.base_pwm = eff_base_pwm
-            startup_boost.start_pwm = max(75, eff_base_pwm)
-            startup_boost.max_pwm = min(255, eff_base_pwm + eff_turn_boost)
+            startup_boost.start_pwm = eff_boost_pwm
+            startup_boost.duration_ms = eff_boost_ms
+            startup_boost.max_pwm = min(255, max(eff_turn_pwm_cap, eff_boost_pwm))
 
             # Submit raw frame to non-blocking STOP & Crosswalk visual observers (never blocks lane control)
             stop_observer.submit(frame_id + 1, frame_captured_at, frame)
@@ -1193,14 +1245,31 @@ def main() -> None:
             )
             stop_obs_snap["action_config"] = stop_action.get_config()
             stop_obs_snap["action_decision"] = stop_dec.to_dict()
-            stop_obs_snap["mode_note"] = (
-                "STOP'ta otomatik durma AKTİF (görür görmez X)"
-                if stop_action.enabled
-                else "STOP gözlem modunda, sürüşe müdahale yok"
+            if stop_action.enabled:
+                delay_txt = f"{stop_action.delay_sec:.1f} sn gecikmeli X" if stop_action.delay_sec > 0.0 else "görür görmez X"
+                stop_obs_snap["mode_note"] = f"STOP'ta otomatik durma AKTİF ({delay_txt}, min_skor={stop_action.min_score:.2f})"
+            else:
+                stop_obs_snap["mode_note"] = "STOP gözlem modunda, sürüşe müdahale yok"
+
+            crosswalk_obs_snap = crosswalk_observer.get_snapshot(frame_id + 1, time.monotonic())
+            cw_dec = crosswalk_action.step(
+                paused=ui_state.paused,
+                just_resumed=just_resumed,
+                crosswalk_obs=crosswalk_obs_snap,
+                now_mono=now_mono,
+            )
+            crosswalk_obs_snap["action_config"] = crosswalk_action.get_config()
+            crosswalk_obs_snap["action_decision"] = cw_dec.to_dict()
+            crosswalk_obs_snap["mode_note"] = (
+                f"Yaya geçidinde otomatik durma AKTİF (gecikme={crosswalk_action.delay_sec:.1f}s)"
+                if crosswalk_action.enabled
+                else "Yalnızca gözlem (sürüşe müdahale yok)"
             )
 
+            is_moving_cmd = (not ui_state.paused) and target_valid and args.mode == "pwm" and (planned_sol != 0 or planned_sag != 0)
+            trigger_boost = just_resumed or (eff_relaunch_boost and was_stopped and is_moving_cmd)
             planned_sol, planned_sag, boost_active = startup_boost.apply(
-                now_mono, just_resumed,
+                now_mono, trigger_boost,
                 ui_state.paused, target_valid, args.mode, planned_sol, planned_sag)
             if boost_active:
                 planned_cmd = f"M,{planned_sol},{planned_sag}"
@@ -1222,6 +1291,7 @@ def main() -> None:
 
             immediate_stop = step_res.immediate_stop
             if stop_dec.should_stop:
+                startup_boost.cancel()
                 planned_cmd = "X"
                 planned_sol, planned_sag = 0, 0
                 immediate_stop = True
@@ -1233,6 +1303,20 @@ def main() -> None:
                     print(
                         f"[STOP] STOP tabelasi algilandi (skor={stop_dec.trigger_score:.2f}) -> ANINDA DURUS (X)"
                     )
+            elif cw_dec.should_stop:
+                startup_boost.cancel()
+                planned_cmd = "X"
+                planned_sol, planned_sag = 0, 0
+                immediate_stop = True
+                if cw_dec.latch_pause:
+                    ui_state.paused = True
+                    ui_state.stop_reason = cw_dec.stop_reason or "YAYA_GECIDI"
+                    if web_control.running:
+                        web_control.stop(ui_state.stop_reason)
+                    print(
+                        f"[YAYA] Yaya gecidi algilandi (skor={cw_dec.trigger_score:.2f}) -> DURUS (X)"
+                    )
+            was_stopped = ui_state.paused or (not target_valid) or (planned_cmd == "X") or (planned_sol == 0 and planned_sag == 0)
             prev_paused = ui_state.paused
             tx_sent = False
             if ser is not None and (immediate_stop or (now_mono - last_send_mono >= send_interval)):
@@ -1312,8 +1396,6 @@ def main() -> None:
                     raw_recorder = None
 
             rec_stats = overlay_recorder.stats() if overlay_recorder is not None else None
-            # Crosswalk snapshot is strictly visual observation (read AFTER all motor commands are finalized)
-            crosswalk_obs_snap = crosswalk_observer.get_snapshot(frame_id, time.monotonic())
             need_canvas = (not args.no_gui) or (overlay_recorder is not None and overlay_recorder.is_active) or (web_control.mode == "auto" and frame_id % 3 == 0)
             canvas: Optional[np.ndarray] = None
             if need_canvas:

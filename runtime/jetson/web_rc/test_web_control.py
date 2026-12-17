@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 if '/home/apeacefulduck/ML-2026' not in sys.path:
     sys.path.insert(0, '/home/apeacefulduck/ML-2026')
 from lane_autonomous_web import LaneControlTracker, compute_differential_pwm
-from web_control import Control, serve
+from web_control import Control, LEGACY_BOOST_CONFIG, serve
 
 
 class FakeSerial:
@@ -62,13 +62,20 @@ class TestControl(unittest.TestCase):
         self.assertEqual(cfg['turn_pwm_cap'], 210)
         self.assertEqual(cfg['kp'], 8.5)
         self.assertEqual(cfg['kd'], 1.2)
-        self.assertEqual(cfg['ema_alpha'], 0.55)
-        self.assertEqual(cfg['deadband'], 0.06)
+        self.assertEqual(cfg['ema_alpha'], 0.4)
+        self.assertEqual(cfg['deadband'], 0.09)
         self.assertEqual(cfg['corner_slowdown'], 0.0)
         self.assertEqual(cfg['min_corner_scale'], 0.6)
-        self.assertEqual(cfg['min_outer_pwm'], 145)
+        self.assertEqual(cfg['min_outer_pwm'], 106)
         self.assertEqual(cfg['min_inner_pwm'], -80)
+        self.assertEqual(cfg['start_boost_pwm'], 105)
+        self.assertEqual(cfg['start_boost_ms'], 250)
+        self.assertIs(cfg['relaunch_boost'], True)
         self.assertEqual(cfg['ckpt'], 'checkpoints/lane_kitkatv3_224x128_best.pt')
+        self.assertEqual(
+            LEGACY_BOOST_CONFIG,
+            {'start_boost_pwm': 75, 'start_boost_ms': 1000, 'relaunch_boost': False},
+        )
 
         updated = self.c.set_auto_config({
             'base_pwm': 75,
@@ -82,10 +89,16 @@ class TestControl(unittest.TestCase):
             'min_corner_scale': 0.65,
             'min_outer_pwm': 58,
             'min_inner_pwm': 10,
+            'start_boost_pwm': 75,
+            'start_boost_ms': 1000,
+            'relaunch_boost': False,
             'ckpt': 'checkpoints/lane_exp6_manual_224x128_best.pt',
         })
         self.assertEqual(updated['base_pwm'], 75)
         self.assertEqual(updated['min_inner_pwm'], 10)
+        self.assertEqual(updated['start_boost_pwm'], 75)
+        self.assertEqual(updated['start_boost_ms'], 1000)
+        self.assertIs(updated['relaunch_boost'], False)
         self.assertEqual(self.c.consume_pending_ckpt(), 'checkpoints/lane_exp6_manual_224x128_best.pt')
         self.assertIsNone(self.c.consume_pending_ckpt())
         self.c.finish_ckpt_load('checkpoints/lane_exp6_manual_224x128_best.pt', None)
@@ -106,6 +119,16 @@ class TestControl(unittest.TestCase):
             {'min_corner_scale': 0.05},
             {'min_outer_pwm': 256},
             {'min_inner_pwm': -121},
+            {'start_boost_pwm': -1},
+            {'start_boost_pwm': 256},
+            {'start_boost_pwm': True},
+            {'start_boost_ms': -1},
+            {'start_boost_ms': 2001},
+            {'start_boost_ms': False},
+            {'relaunch_boost': 1},
+            {'relaunch_boost': 0},
+            {'relaunch_boost': 'true'},
+            {'relaunch_boost': None},
             {'ckpt': '../secret.pt'},
             {'ckpt': 'checkpoints/nonexistent.pt'},
         ):
@@ -156,6 +179,7 @@ class TestControl(unittest.TestCase):
             for marker in (
                 'base_pwm', 'turn_boost', 'turn_pwm_cap', 'kp', 'kd', 'ema_alpha', 'deadband',
                 'corner_slowdown', 'min_corner_scale', 'min_outer_pwm', 'min_inner_pwm',
+                'start_boost_pwm', 'start_boost_ms', 'relaunch_boost', 'Eski Boost (75 / 1000ms)',
                 'cfg-ckpt', 'Anlık PWM:', 'Otonom sürüşü başlat', 'Durdur (STOP)',
             ):
                 self.assertIn(marker, html)
